@@ -141,7 +141,7 @@ export async function renderYearReport(r: YearReport, profile: Profile, invoices
     t(eur(i.eur), R, 9, { right: true });
     y += 13;
   }
-  for (const e of entries.filter((e) => e.kind === 'income' && e.category !== 'employment' && Number(e.date.slice(0, 4)) === r.year)) {
+  for (const e of entries.filter((e) => e.kind === 'income' && e.category !== 'employment' && e.category !== 'private' && Number(e.date.slice(0, 4)) === r.year)) {
     need(14);
     t(formatDate(e.date), L, 9);
     t(`KZ ${categoryById(e.category).kz}`, L + 62, 9);

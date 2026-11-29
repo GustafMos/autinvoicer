@@ -50,6 +50,14 @@ export const CATEGORIES: Category[] = [
     kzName: 'Nichtselbständige Einkünfte (Lohnzettel, nicht in der E1a)',
     hint: 'Your employer reports this on the Lohnzettel (L16). Shown separately, not part of your business profit or the Kleinunternehmer limit.',
   },
+  {
+    id: 'private',
+    kind: 'income',
+    name: 'Private money in (gifts, refunds, other)',
+    kz: '—',
+    kzName: 'Privat, nicht steuerrelevant',
+    hint: 'Only for your own overview. Never part of the tax summary or CSV.',
+  },
   { id: 'materials', kind: 'expense', name: 'Materials & goods for jobs', kz: '9100', kzName: 'Waren, Roh- und Hilfsstoffe' },
   { id: 'freelancers', kind: 'expense', name: 'Freelancers & subcontractors', kz: '9110', kzName: 'Fremdpersonal und Fremdleistungen' },
   { id: 'equipment', kind: 'expense', name: 'Equipment up to 1,000 € (GWG)', kz: '9130', kzName: 'Abschreibungen (inkl. GWG)', hint: 'Camera parts, lenses, computer, etc. up to 1,000 € net' },
@@ -137,6 +145,8 @@ export interface YearReport {
   incomeTotal: number;
   employmentTotal: number; // separate: not business income
   employment: Entry[];
+  privateTotal: number; // not taxable / not reported
+  privateIn: Entry[];
   expenseTotal: number;
   profit: number;
   monthly: { income: number; expense: number }[]; // 12 months
@@ -174,6 +184,7 @@ export function yearReport(year: number, invoices: Invoice[], entries: Entry[], 
 
   const byCat = new Map<string, number>();
   const employment: Entry[] = [];
+  const privateIn: Entry[] = [];
   const assets: { entry: Entry; afa: number }[] = [];
   for (const e of entries) {
     const cat = categoryById(e.category);
@@ -181,6 +192,10 @@ export function yearReport(year: number, invoices: Invoice[], entries: Entry[], 
       if (Number(e.date.slice(0, 4)) !== year) continue;
       if (e.category === 'employment') {
         employment.push(e);
+        continue;
+      }
+      if (e.category === 'private') {
+        privateIn.push(e);
         continue;
       }
       const v = round2(e.amount);
@@ -213,6 +228,8 @@ export function yearReport(year: number, invoices: Invoice[], entries: Entry[], 
     incomeTotal,
     employmentTotal: round2(employment.reduce((s, e) => s + e.amount, 0)),
     employment,
+    privateTotal: round2(privateIn.reduce((s, e) => s + e.amount, 0)),
+    privateIn,
     expenseTotal,
     profit: round2(incomeTotal - expenseTotal),
     monthly: monthly.map((m) => ({ income: round2(m.income), expense: round2(m.expense) })),
@@ -233,6 +250,7 @@ export function entriesCsv(year: number, invoices: Invoice[], entries: Entry[]):
   }
   for (const e of entries.slice().sort((a, b) => a.date.localeCompare(b.date))) {
     const cat = categoryById(e.category);
+    if (e.category === 'private') continue; // private money is never part of the tax export
     const d = e.kind === 'income' ? (Number(e.date.slice(0, 4)) === year ? e.amount : 0) : deductible(e, year, false);
     const art = e.category === 'employment' ? 'Lohn (nicht E1a)' : e.kind === 'income' ? 'Einnahme' : 'Ausgabe';
     if (!d) continue;

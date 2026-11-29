@@ -55,3 +55,16 @@ describe('year report', () => {
     expect(csv).toContain(';12,50;');
   });
 });
+
+describe('money outside the business', () => {
+  it('keeps employment and private money out of the E1a totals and the CSV', () => {
+    const es = [entry({ kind: 'income', category: 'employment', amount: 551.1 }), entry({ kind: 'income', category: 'private', amount: 200, description: 'Gift' }), entry({ kind: 'income', category: 'fees', amount: 100 })];
+    const r = yearReport(2026, [], es);
+    expect(r.incomeTotal).toBe(100);
+    expect(r.employmentTotal).toBe(551.1);
+    expect(r.privateTotal).toBe(200);
+    const csv = entriesCsv(2026, [], es);
+    expect(csv).not.toContain('Gift');
+    expect(csv).toContain('Lohn (nicht E1a)');
+  });
+});

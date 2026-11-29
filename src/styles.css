@@ -185,3 +185,4 @@ ul.files code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
 .topbar { flex-wrap: wrap; row-gap: 8px; }
 .topbar nav { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
 .topbar .tab { white-space: nowrap; }
+.big-total { font-size: 20px; font-variant-numeric: tabular-nums; }
