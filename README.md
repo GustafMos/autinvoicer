@@ -48,6 +48,7 @@ TypeScript + Vite, PDFs with [pdf-lib](https://pdf-lib.js.org), QR codes with [q
 - Record bills and other income with photos or PDFs of the receipts (photos are shrunk to keep data small)
 - Categories mapped to the Kennzahlen of the E1a form, business-use percentage, depreciation (AfA, half-year rule) for equipment over 1,000 €
 - Employment pay (e.g. a marginal job) recorded separately: shown for your overview, not part of the E1a profit or the Kleinunternehmer limit
+- Suggestions as you type and "same as before?" quick picks from earlier entries; recurring entries (monthly, every 3 months, yearly) are suggested when due
 - Paid invoices count as income automatically on the day they were paid (cash basis)
 - Stats: income vs expenses per month, profit so far, spending by category, income by client, Kleinunternehmer limit
 - Year-end export: summary PDF (Einnahmen-Ausgaben-Rechnung), semicolon CSV for Excel or your Steuerberater, all receipts as ZIP

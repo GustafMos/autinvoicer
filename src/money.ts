@@ -6,6 +6,8 @@ import { Invoice, Profile, formatAmount, formatDate, todayIso, uid } from './mod
 import { CATEGORIES, Entry, EntryKind, GWG_LIMIT, Receipt, categoryById, entriesCsv, yearReport } from './ledger';
 import { cumulativeChart, hbarChart, meter, monthlyChart, SERIES } from './charts';
 import { renderYearReport } from './reportPdf';
+import { REPEAT_LABELS, applySuggestion, dueRecurring, matchSuggestions, suggestions } from './recurring';
+import type { Repeat } from './ledger';
 import * as store from './store';
 import { field, h, input, select, textarea, toast } from './ui';
 
@@ -126,7 +128,7 @@ export function moneyView(ctx: MoneyCtx, mode: 'expenses' | 'overview'): HTMLEle
                 { class: 'clickable', onClick: () => { editing = JSON.parse(JSON.stringify(e)); rerender(); window.scrollTo(0, 0); } },
                 h('td', { class: 'thumb' }, thumb ? (thumb.type.startsWith('image/') ? h('img', { src: thumb.dataUrl, alt: '' }) : h('span', { class: 'pdf-chip' }, 'PDF')) : e.kind === 'expense' ? h('span', { class: 'no-receipt', title: 'No receipt' }, '—') : null),
                 h('td', {}, formatDate(e.date)),
-                h('td', {}, h('div', {}, e.description || '(no description)'), h('small', { class: 'muted' }, e.party)),
+                h('td', {}, h('div', {}, e.description || '(no description)', e.repeat ? h('span', { class: 'repeat-tag', title: `Repeats ${REPEAT_LABELS[e.repeat]}` }, ' ↻') : null), h('small', { class: 'muted' }, e.party)),
                 h('td', {}, cat.name, h('br', {}), h('small', { class: 'muted' }, `${cat.kz === 'L16' ? 'Lohnzettel, not E1a' : cat.id === 'private' ? 'private, not in tax report' : 'KZ ' + cat.kz}${(e.businessShare ?? 100) < 100 ? ` · ${e.businessShare}% business` : ''}`)),
                 h('td', { class: `num ${e.kind}` }, (e.kind === 'expense' ? '−' : '+') + eur(e.amount)),
                 h('td', {}, e.receipts.length > 1 ? h('small', { class: 'muted' }, `${e.receipts.length} files`) : null),
@@ -176,6 +178,7 @@ export function moneyView(ctx: MoneyCtx, mode: 'expenses' | 'overview'): HTMLEle
         h('button', { onClick: () => { editing = { ...blankEntry('income'), category: 'private' }; rerender(); } }, '+ Private money in'),
         h('button', { class: 'primary', onClick: () => { editing = blankEntry('expense'); rerender(); } }, '+ Expense / bill'),
       )),
+      editing ? null : dueBox(ctx),
       editing ? entryForm(editing, ctx) : null,
       h(
         'div',
@@ -261,10 +264,34 @@ function entryForm(e: Entry, ctx: MoneyCtx): HTMLElement {
       ),
     );
 
+  // Earlier entries of the same kind: quick picks and suggestions while typing.
+  const known = suggestions(ctx.entries.filter((x) => x.id !== e.id), e.kind);
+  const pick = async (src: Entry) => {
+    applySuggestion(e, src);
+    editing = e;
+    await ctx.refresh();
+  };
+  const sugLabel = (x: { latest: Entry; count: number }) =>
+    h('span', {}, h('b', {}, x.latest.description), x.latest.party ? ` · ${x.latest.party}` : '', h('span', { class: 'muted' }, ` · ${eur(x.latest.amount)}${x.count > 1 ? ` · ${x.count}×` : ''}`));
+  const suggestBox = h('div', { class: 'suggest' });
+  const renderSuggest = () => {
+    const hits = matchSuggestions(known, e.description).filter((x) => x.latest.description !== e.description || x.latest.party !== e.party);
+    suggestBox.replaceChildren(...hits.map((x) => h('button', { type: 'button', onMousedown: (ev: Event) => (ev.preventDefault(), pick(x.latest)) }, sugLabel(x))));
+    suggestBox.style.display = hits.length ? '' : 'none';
+  };
+  const descInput = input(e.description, (v) => ((e.description = v), renderSuggest()), { placeholder: e.kind === 'expense' ? 'e.g. SD cards 2×128 GB' : 'e.g. Workshop fee', autocomplete: 'off' });
+  descInput.addEventListener('blur', () => (suggestBox.style.display = 'none'));
+  descInput.addEventListener('focus', renderSuggest);
+  renderSuggest();
+  const quick = isNew && !e.description ? known.filter((x) => x.latest.category === e.category || e.kind === 'expense' || !['employment', 'private'].includes(x.latest.category)).slice(0, 6) : [];
+
   const box = h(
     'div',
     { class: 'card form entry-form' },
     h('h2', {}, isNew ? (e.kind === 'expense' ? 'New expense' : 'New income') : e.kind === 'expense' ? 'Edit expense' : 'Edit income'),
+    quick.length
+      ? h('div', { class: 'quick-picks' }, h('small', { class: 'muted' }, 'Same as before?'), ...quick.map((x) => h('button', { class: 'chip', onClick: () => pick(x.latest) }, `${x.latest.description} · ${eur(x.latest.amount)}`)))
+      : null,
     h(
       'div',
       { class: 'entry-grid' },
@@ -277,7 +304,7 @@ function entryForm(e: Entry, ctx: MoneyCtx): HTMLElement {
           field(e.kind === 'expense' ? 'Paid on' : 'Received on', input(e.date, (v) => (e.date = v), { type: 'date' })),
           field('Amount paid (EUR, gross)', input(e.amount || '', (v) => { e.amount = Number(v.replace(',', '.')) || 0; renderAsset(); }, { type: 'number', step: 'any', inputmode: 'decimal' })),
         ),
-        field('What was it?', input(e.description, (v) => (e.description = v), { placeholder: e.kind === 'expense' ? 'e.g. SD cards 2×128 GB' : 'e.g. Workshop fee' })),
+        field('What was it?', h('div', { class: 'suggest-wrap' }, descInput, suggestBox)),
         field(e.kind === 'expense' ? 'Shop / vendor' : 'From', input(e.party, (v) => (e.party = v), { placeholder: e.kind === 'expense' ? 'e.g. MediaMarkt' : '' })),
         field('Category', h('div', {}, select(e.category, cats.map((c) => [c.id, `${c.name} · KZ ${c.kz}`] as [string, string]), (v) => { e.category = v; renderAsset(); }), hintBox)),
         assetBox,
@@ -289,6 +316,11 @@ function entryForm(e: Entry, ctx: MoneyCtx): HTMLElement {
               field('VAT included (optional)', input(e.vat || '', (v) => (e.vat = Number(v.replace(',', '.')) || 0), { type: 'number', step: 'any' }), 'Only matters if you can deduct input VAT (not as Kleinunternehmer)'),
             )
           : null,
+        field(
+          'Repeats',
+          select((e.repeat ?? '') as Repeat | '', [['', 'No, one-off'], ['monthly', 'Every month'], ['quarterly', 'Every 3 months'], ['yearly', 'Every year']], (v) => (e.repeat = (v || undefined) as Repeat | undefined)),
+          'For subscriptions, rent, SVS and the like: the next one is suggested on this tab when it is due.',
+        ),
         field('Note (optional)', textarea(e.note ?? '', (v) => (e.note = v), { rows: 2 })),
       ),
       h('div', {}, h('span', { class: 'field-label' }, 'Receipt'), receiptsBox),
@@ -319,4 +351,43 @@ function entryForm(e: Entry, ctx: MoneyCtx): HTMLElement {
   renderReceipts();
   renderAsset();
   return box;
+}
+
+/** Recurring entries whose next date has come: add them in one click, review, skip or stop. */
+function dueBox(ctx: MoneyCtx): HTMLElement | null {
+  const due = dueRecurring(ctx.entries, todayIso());
+  if (!due.length) return null;
+  const copy = (src: Entry, date: string): Entry => ({ ...blankEntry(src.kind), date });
+  const addAll = async (items: typeof due) => {
+    for (const d of items)
+      for (const date of d.dates) {
+        const n = copy(d.latest, date);
+        applySuggestion(n, d.latest);
+        await store.saveEntry(n);
+      }
+    toast(`Added ${items.reduce((s, d) => s + d.dates.length, 0)}. Attach receipts when you have them.`);
+    await ctx.refresh();
+  };
+  const total = due.reduce((s, d) => s + d.dates.length, 0);
+  return h(
+    'div',
+    { class: 'card due' },
+    h('div', { class: 'row between' }, h('h2', {}, `Recurring, due now (${total})`), total > 1 ? h('button', { class: 'primary', onClick: () => addAll(due) }, 'Add all') : null),
+    ...due.map((d) =>
+      h(
+        'div',
+        { class: 'due-row' },
+        h(
+          'div',
+          { class: 'grow' },
+          h('div', {}, h('b', {}, d.latest.description), d.latest.party ? ` · ${d.latest.party}` : '', ` · ${eur(d.latest.amount)}`),
+          h('small', { class: 'muted' }, `${d.latest.kind === 'income' ? 'Income' : 'Expense'}, ${d.latest.repeat ? REPEAT_LABELS[d.latest.repeat] : ''} · due ${d.dates.map(formatDate).join(', ')}`),
+        ),
+        h('button', { class: 'primary', onClick: () => addAll([d]) }, d.dates.length > 1 ? `Add ${d.dates.length}` : 'Add'),
+        h('button', { title: 'Open the form to change the amount or attach a receipt', onClick: async () => { const n = copy(d.latest, d.dates[0]); applySuggestion(n, d.latest); editing = n; await ctx.refresh(); } }, 'Review'),
+        h('button', { onClick: async () => { await store.saveEntry({ ...d.latest, repeatSkippedUntil: d.dates[d.dates.length - 1] }); await ctx.refresh(); } }, 'Skip'),
+        h('button', { onClick: async () => { await store.saveEntry({ ...d.latest, repeat: undefined }); toast('Stopped repeating'); await ctx.refresh(); } }, 'Stop'),
+      ),
+    ),
+  );
 }
