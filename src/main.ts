@@ -86,7 +86,7 @@ function render() {
   else if (view.name === 'clients') main.append(clientsView(view.id));
   else if (view.name === 'expenses' || view.name === 'overview') main.append(moneyView({ profile, invoices, entries, refresh: async () => { await reload(); render(); } }, view.name));
   else main.append(settingsView());
-  app.append(h('footer', { class: 'disclaimer' }, DISCLAIMER, ' ', h('a', { href: 'https://github.com/GustafMos/autinvoicer', target: '_blank', rel: 'noopener' }, 'Source code'), ' · ', h('a', { href: 'https://ko-fi.com/ripscorpy', target: '_blank', rel: 'noopener' }, '♥ Support autinvoicer')));
+  app.append(h('footer', { class: 'disclaimer' }, DISCLAIMER, ' ', h('a', { href: 'https://github.com/GustafMos/autinvoicer', target: '_blank', rel: 'noopener' }, 'Source code'), ' · ', '♥ Support autinvoicer: ', h('a', { href: 'https://github.com/sponsors/GustafMos', target: '_blank', rel: 'noopener' }, 'GitHub Sponsors'), ' / ', h('a', { href: 'https://ko-fi.com/ripscorpy', target: '_blank', rel: 'noopener' }, 'Ko-fi')));
 }
 
 // ---------------- Invoices list ----------------
