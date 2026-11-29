@@ -11,6 +11,8 @@ import {
   formatAmount,
   formatDate,
   formatNumber,
+  formatTotalWithEur,
+  totalEur,
   isValidIban,
   monthPeriod,
   nextSeq,
@@ -93,7 +95,7 @@ function invoicesView(): HTMLElement {
   const list = invoices.filter((i) => i.year === yearFilter);
   const problems = sequenceProblems(list.filter((i) => i.status !== 'draft'), yearFilter);
   const sumBy = (pred: (i: Invoice) => boolean) =>
-    list.filter((i) => pred(i) && i.currency === 'EUR').reduce((s, i) => s + totals(i).total, 0);
+    list.filter((i) => pred(i)).reduce((s, i) => s + (totalEur(i) ?? 0), 0);
 
   const setupNeeded = !profile.name || !profile.iban;
   return h(
@@ -118,7 +120,7 @@ function invoicesView(): HTMLElement {
     h(
       'div',
       { class: 'stats' },
-      h('div', {}, h('small', {}, `Invoiced ${yearFilter} (EUR, excl. drafts)`), h('b', {}, formatAmount(sumBy((i) => i.status !== 'draft'), 'EUR'))),
+      h('div', {}, h('small', {}, `Invoiced ${yearFilter} (in EUR, excl. drafts)`), h('b', {}, formatAmount(sumBy((i) => i.status !== 'draft'), 'EUR'))),
       h('div', {}, h('small', {}, 'Open'), h('b', {}, formatAmount(sumBy((i) => i.status === 'issued'), 'EUR'))),
       h('div', {}, h('small', {}, 'Next number'), h('b', {}, formatNumber(profile.numberFormat, yearFilter, nextSeq(invoices, yearFilter)))),
     ),
@@ -139,7 +141,7 @@ function invoicesView(): HTMLElement {
                 h('td', {}, inv.number),
                 h('td', {}, formatDate(inv.issueDate)),
                 h('td', {}, inv.client.name),
-                h('td', { class: 'num' }, formatAmount(totals(inv).total, inv.currency)),
+                h('td', { class: 'num' }, formatTotalWithEur(inv)),
                 h('td', {}, statusBadge(inv.status)),
                 h(
                   'td',
@@ -235,8 +237,12 @@ function invoiceEditor(id: string): HTMLElement {
     totalsBox.replaceChildren(
       h('div', {}, 'Subtotal ', h('b', {}, formatAmount(t.subtotal, inv.currency))),
       ...(inv.taxMode === 'vat' ? [h('div', {}, `VAT ${inv.vatRate}% `, h('b', {}, formatAmount(t.vat, inv.currency)))] : []),
-      h('div', {}, 'Total ', h('b', {}, formatAmount(t.total, inv.currency))),
+      h('div', {}, 'Total ', h('b', {}, formatTotalWithEur(inv))),
     );
+    if (inv.currency !== 'EUR' && document.activeElement !== eurInput) {
+      const e = totalEur(inv);
+      eurInput.value = e === undefined ? '' : String(e);
+    }
     const checks = checkInvoice(inv, profile, invoices);
     checksBox.replaceChildren(
       checks.length === 0
@@ -288,6 +294,27 @@ function invoiceEditor(id: string): HTMLElement {
     }
     rerender();
   };
+
+  // Foreign currency: enter either the EUR total or the rate; the other is computed.
+  const rateInput = input(inv.eurRate ?? '', (v) => {
+    inv.eurRate = Number(v.replace(',', '.')) || undefined;
+    const e = totalEur(inv);
+    eurInput.value = e === undefined ? '' : String(e);
+    refresh();
+  }, { type: 'number', step: 'any' });
+  const eurInput = input(totalEur(inv) ?? '', (v) => {
+    const e = Number(v.replace(',', '.'));
+    const t = totals(inv).total;
+    inv.eurRate = e > 0 && t > 0 ? Math.round((t / e) * 1e6) / 1e6 : undefined;
+    rateInput.value = inv.eurRate ? String(inv.eurRate) : '';
+    refresh();
+  }, { type: 'number', step: 'any' });
+  const eurBox = h(
+    'div',
+    { class: 'grid2' },
+    field('Total in EUR', eurInput, 'Printed as "X ' + inv.currency + ' (X EUR)" and used for your income figures'),
+    field(`or rate: 1 EUR = ? ${inv.currency}`, rateInput),
+  );
 
   const itemsBox = h('div', { class: 'items' });
   const renderItems = () => {
@@ -356,16 +383,12 @@ function invoiceEditor(id: string): HTMLElement {
       'div',
       { class: 'grid3' },
       field('Tax', select(inv.taxMode, TAX_MODES, (v) => ((inv.taxMode = v), rerender()))),
-      field('Currency', input(inv.currency, (v) => ((inv.currency = v.toUpperCase().trim()), refresh()), { maxlength: 3 })),
+      field('Currency', input(inv.currency, (v) => ((inv.currency = v.toUpperCase().trim()), refresh()), { maxlength: 3, onChange: () => { if (inv.currency !== 'EUR') inv.qr = false; rerender(); } })),
       inv.taxMode === 'vat'
         ? field('VAT rate %', input(inv.vatRate, (v) => set('vatRate', Number(v) || 0), { type: 'number' }))
-        : inv.currency !== 'EUR'
-          ? field(`1 EUR = ? ${inv.currency}`, input(inv.eurRate ?? '', (v) => set('eurRate', Number(v.replace(',', '.')) || undefined), { type: 'number', step: 'any' }), 'Shows the euro equivalent')
-          : h('div', {}),
+        : h('div', {}),
     ),
-    inv.taxMode === 'vat' && inv.currency !== 'EUR'
-      ? field(`1 EUR = ? ${inv.currency}`, input(inv.eurRate ?? '', (v) => set('eurRate', Number(v.replace(',', '.')) || undefined), { type: 'number', step: 'any' }))
-      : null,
+    inv.currency !== 'EUR' ? eurBox : null,
     checkbox(inv.qr, (v) => set('qr', v), 'Print payment QR code (EUR only)'),
     field('Extra note on the invoice (optional)', textarea(inv.note ?? '', (v) => set('note', v), { rows: 2 })),
     totalsBox,

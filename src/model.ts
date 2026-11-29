@@ -258,6 +258,22 @@ export function formatAmount(n: number, currency: string): string {
   return `${grouped} ${sym}`;
 }
 
+/** Invoice total in EUR (foreign currency converted with the invoice's rate); undefined if no rate. */
+export function totalEur(inv: Pick<Invoice, 'items' | 'taxMode' | 'vatRate' | 'currency' | 'eurRate'>): number | undefined {
+  const t = totals(inv).total;
+  if (inv.currency === 'EUR') return t;
+  return inv.eurRate ? round2(t / inv.eurRate) : undefined;
+}
+
+/** "150.000 HUF (386,10 EUR)" for foreign currency, "350 €" for EUR. */
+export function formatTotalWithEur(inv: Pick<Invoice, 'items' | 'taxMode' | 'vatRate' | 'currency' | 'eurRate'>): string {
+  const t = totals(inv).total;
+  const main = formatAmount(t, inv.currency);
+  if (inv.currency === 'EUR') return main;
+  const e = totalEur(inv);
+  return e === undefined ? main : `${main} (${formatAmount(e, 'EUR').replace(' €', ' EUR')})`;
+}
+
 // ---------- IBAN ----------
 
 export function normalizeIban(iban: string): string {

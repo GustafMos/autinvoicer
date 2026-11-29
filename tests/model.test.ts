@@ -61,3 +61,14 @@ describe('IBAN and EPC QR', () => {
     expect(() => epcPayload({ name: 'A', iban: 'DE89370400440532013000', amount: 0 })).toThrow();
   });
 });
+
+describe('foreign currency totals', () => {
+  it('prints the EUR amount next to the total', async () => {
+    const { formatTotalWithEur, totalEur } = await import('../src/model');
+    const inv = { items: [{ description: 'r', quantity: 1, unitPrice: 150000 }], taxMode: 'reverse_charge' as const, vatRate: 20, currency: 'HUF', eurRate: 388.6 };
+    expect(totalEur(inv)).toBe(386);
+    expect(formatTotalWithEur(inv)).toBe('150.000 HUF (386 EUR)');
+    expect(formatTotalWithEur({ ...inv, eurRate: 400 })).toBe('150.000 HUF (375 EUR)');
+    expect(formatTotalWithEur({ ...inv, currency: 'EUR' })).toBe('150.000 €');
+  });
+});

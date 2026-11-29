@@ -1,6 +1,6 @@
 // Pre-export checks. These are helpers, not legal advice: they catch common omissions only.
 
-import { Invoice, Profile, isValidIban, totals } from './model';
+import { Invoice, Profile, isValidIban, totalEur, totals } from './model';
 
 export interface Check {
   level: 'error' | 'warning';
@@ -50,10 +50,10 @@ export function checkInvoice(inv: Invoice, profile: Profile, allInvoices: Invoic
     err('The Kleinunternehmer note is empty (Settings > Labels).');
 
   // Invoices over 10,000 EUR gross to Austrian businesses need the client's UID.
-  const totalEur = inv.currency === 'EUR' ? t.total : inv.eurRate ? t.total / inv.eurRate : NaN;
-  if (totalEur > 10000 && !inv.client.uid.trim()) warn('Invoices over 10,000 € gross to businesses need the client UID.');
+  const eurTotal = totalEur(inv) ?? NaN;
+  if (eurTotal > 10000 && !inv.client.uid.trim()) warn('Invoices over 10,000 € gross to businesses need the client UID.');
 
-  if (inv.currency !== 'EUR' && !inv.eurRate) warn('Foreign currency: add an exchange rate so the euro amount is shown.');
+  if (inv.currency !== 'EUR' && !inv.eurRate) err('Foreign currency: add the EUR amount (or exchange rate). It is printed next to the total and used for your income figures.');
   if (inv.qr && inv.currency !== 'EUR') warn('The payment QR code only works for EUR. It will be left out.');
   if (inv.qr && inv.currency === 'EUR' && !profile.iban) warn('Add your IBAN in Settings to print the payment QR code.');
 
@@ -61,8 +61,8 @@ export function checkInvoice(inv: Invoice, profile: Profile, allInvoices: Invoic
   if (inv.taxMode === 'small_business') {
     const year = inv.year;
     const sum = allInvoices
-      .filter((o) => o.year === year && o.id !== inv.id && o.status !== 'draft' && o.currency === 'EUR')
-      .reduce((s, o) => s + totals(o).total, 0) + (inv.currency === 'EUR' ? t.total : 0);
+      .filter((o) => o.year === year && o.id !== inv.id && o.status !== 'draft')
+      .reduce((s, o) => s + (totalEur(o) ?? 0), 0) + (totalEur(inv) ?? 0);
     if (sum > 55000) warn(`Your ${year} EUR revenue in this app is ${Math.round(sum)} €, above the 55,000 € Kleinunternehmer limit.`);
     else if (sum > 45000) warn(`Your ${year} EUR revenue in this app is ${Math.round(sum)} €, getting close to the 55,000 € Kleinunternehmer limit.`);
   }

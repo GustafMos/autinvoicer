@@ -12,6 +12,7 @@ import {
   formatAmount,
   formatDate,
   formatIban,
+  formatTotalWithEur,
   lineTotal,
   totals,
 } from './model';
@@ -194,11 +195,14 @@ export async function renderInvoicePdf(inv: Invoice, profile: Profile): Promise<
   text(c, T(vatText), vatRight ? R : amountX, y, 11, { align: vatRight ? 'right' : 'left' });
   y += 22.4;
   text(c, T(lab.total), labelX, y, 11);
-  text(c, T(formatAmount(t.total, cur)), amountX, y, 11);
-  if (cur !== 'EUR' && inv.eurRate) {
-    y += 14.6;
-    text(c, T(`(≈${formatAmount(Math.round(t.total / inv.eurRate), 'EUR')})`), amountX, y, 11);
-  }
+  // Foreign currency: "150.000 HUF (386,10 EUR)". Right-align when it is wider than the amount column,
+  // and shrink slightly if it would run into the label.
+  const totalText = T(formatTotalWithEur(inv));
+  const maxW = R - (labelX + font.widthOfTextAtSize(T(lab.total), 11) + 10);
+  let totalSize = 11;
+  while (totalSize > 8 && font.widthOfTextAtSize(totalText, totalSize) > maxW) totalSize -= 0.5;
+  const totalRight = font.widthOfTextAtSize(totalText, totalSize) > R - amountX;
+  text(c, totalText, totalRight ? R : amountX, y + (11 - totalSize) * 0.8, totalSize, { align: totalRight ? 'right' : 'left' });
   y += 21.8;
   text(c, T(lab.dueDate), labelX, y, 9);
   text(c, formatDate(inv.dueDate), amountX, y, 9);
