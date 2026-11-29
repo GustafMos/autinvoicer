@@ -55,6 +55,10 @@ TypeScript + Vite, PDFs with [pdf-lib](https://pdf-lib.js.org), QR codes with [q
 
 The Kennzahlen mapping is a starting point, not tax advice: check it against the current year's E1a form.
 
+## Support
+
+autinvoicer is free. If it saves you time, you can support it on [GitHub Sponsors](https://github.com/sponsors/GustafMos).
+
 ## License
 
 [MIT](LICENSE)
