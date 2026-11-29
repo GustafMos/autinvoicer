@@ -972,7 +972,7 @@ async function boot() {
         { class: 'modal-box' },
         h('h2', {}, 'Before you start'),
         h('p', {}, DISCLAIMER),
-        h('p', {}, 'Your data stays in this browser and, if you choose, in a folder on your computer. Nothing is uploaded.'),
+        h('p', {}, 'Your data stays in this browser and, if you choose, in a folder on your computer. Nothing is uploaded, also when you use the website version: there is no server behind it.'),
         h('button', { class: 'primary', onClick: async () => { await store.kvSet('disclaimerAccepted', true); dlg.remove(); } }, 'I understand'),
       ),
     );
