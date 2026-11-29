@@ -4,7 +4,7 @@ const NS = 'http://www.w3.org/2000/svg';
 export const SERIES = { income: 'var(--series-income)', expense: 'var(--series-expense)', neutral: 'var(--chart-strong)' };
 const GRID = 'var(--chart-grid)';
 const TEXT2 = 'var(--chart-text)';
-const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+const MONTHS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12'];
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, ...kids: (SVGElement | null)[]): SVGElementTagNameMap[K] {
