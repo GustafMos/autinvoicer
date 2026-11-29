@@ -1,15 +1,19 @@
 // Small hand-rolled SVG charts (no library). Hover tooltips via a shared floating element.
 
 const NS = 'http://www.w3.org/2000/svg';
-export const SERIES = { income: '#257de0', expense: '#f47230', neutral: '#191919' };
-const GRID = '#e6e4df';
-const TEXT2 = '#666666';
+export const SERIES = { income: 'var(--series-income)', expense: 'var(--series-expense)', neutral: 'var(--chart-strong)' };
+const GRID = 'var(--chart-grid)';
+const TEXT2 = 'var(--chart-text)';
 const MONTHS = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 const MONTHS_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
 function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, ...kids: (SVGElement | null)[]): SVGElementTagNameMap[K] {
   const e = document.createElementNS(NS, tag);
-  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, String(v));
+  for (const [k, v] of Object.entries(attrs)) {
+    // CSS variables only work through style, not presentation attributes.
+    if (typeof v === 'string' && v.startsWith('var(') && (k === 'fill' || k === 'stroke')) e.style.setProperty(k, v);
+    else e.setAttribute(k, String(v));
+  }
   for (const k of kids) if (k) e.appendChild(k);
   return e;
 }
@@ -95,7 +99,7 @@ export function cumulativeChart(data: { income: number; expense: number }[], fmt
   const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': 'Cumulative profit' });
   for (let i = 0; i <= 4; i++) {
     const v = lo + ((hiV - lo) * i) / 4;
-    svg.append(el('line', { x1: padL, x2: W, y1: y(v), y2: y(v), stroke: v === 0 ? '#bbb' : GRID, 'stroke-width': 1 }));
+    svg.append(el('line', { x1: padL, x2: W, y1: y(v), y2: y(v), stroke: v === 0 ? 'var(--chart-zero)' : GRID, 'stroke-width': 1 }));
     const lab = el('text', { x: padL - 6, y: y(v) + 4, 'text-anchor': 'end', 'font-size': 11, fill: TEXT2 });
     lab.textContent = short(v);
     svg.append(lab);
@@ -110,8 +114,8 @@ export function cumulativeChart(data: { income: number; expense: number }[], fmt
     svg.append(el('polygon', { points: `${x(0)},${y(0)} ${pts} ${x(cum.length - 1)},${y(0)}`, fill: SERIES.income, opacity: 0.08 }));
     svg.append(el('polyline', { points: pts, fill: 'none', stroke: SERIES.income, 'stroke-width': 2, 'stroke-linejoin': 'round' }));
     const last = cum.length - 1;
-    svg.append(el('circle', { cx: x(last), cy: y(cum[last]), r: 4, fill: SERIES.income, stroke: '#fff', 'stroke-width': 2 }));
-    const lab = el('text', { x: Math.min(x(last) + 8, W - 4), y: y(cum[last]) - 8, 'text-anchor': x(last) + 60 > W ? 'end' : 'start', 'font-size': 12, fill: '#191919', 'font-weight': 600 });
+    svg.append(el('circle', { cx: x(last), cy: y(cum[last]), r: 4, fill: SERIES.income, stroke: 'var(--card)', 'stroke-width': 2 }));
+    const lab = el('text', { x: Math.min(x(last) + 8, W - 4), y: y(cum[last]) - 8, 'text-anchor': x(last) + 60 > W ? 'end' : 'start', 'font-size': 12, fill: 'var(--chart-strong)', 'font-weight': 600 });
     lab.textContent = fmt(cum[last]);
     svg.append(lab);
     cum.forEach((v, i) => {

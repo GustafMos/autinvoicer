@@ -75,6 +75,7 @@ function render() {
       { class: 'topbar' },
       h('div', { class: 'brand' }, 'autinvoicer'),
       h('nav', {}, tab('invoices', 'Invoices', { name: 'invoices' }), tab('expenses', 'Expenses', { name: 'expenses' }), tab('overview', 'Overview & taxes', { name: 'overview' }), tab('clients', 'Clients', { name: 'clients' }), tab('settings', 'Settings', { name: 'settings' })),
+      themeToggle,
       saveIndicator,
       h('button', { class: 'primary', onClick: newInvoice }, '+ New invoice'),
     ),
@@ -601,6 +602,36 @@ async function connectSaveFolder() {
   await store.saveNow();
   render();
 }
+
+// ---------------- Theme ----------------
+
+type Theme = 'auto' | 'light' | 'dark';
+const readTheme = (): Theme => {
+  try {
+    return (localStorage.getItem('autinvoicer-theme') as Theme) || 'auto';
+  } catch {
+    return 'auto';
+  }
+};
+const applyTheme = (t: Theme) => {
+  if (t === 'auto') document.documentElement.removeAttribute('data-theme');
+  else document.documentElement.setAttribute('data-theme', t);
+  themeToggle.textContent = { auto: '◐ Auto', light: '☀ Light', dark: '☾ Dark' }[t];
+  themeToggle.title = 'Theme: click to switch between automatic, light and dark';
+};
+const themeToggle = h('button', {
+  class: 'theme-toggle',
+  onClick: () => {
+    const next: Theme = { auto: 'light', light: 'dark', dark: 'auto' }[readTheme()] as Theme;
+    try {
+      localStorage.setItem('autinvoicer-theme', next);
+    } catch {
+      /* private mode: theme just won't be remembered */
+    }
+    applyTheme(next);
+  },
+});
+applyTheme(readTheme());
 
 const saveIndicator = h('button', { class: 'save-ind' });
 store.onSaveStatus((s) => {
