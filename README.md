@@ -74,9 +74,11 @@ TypeScript + Vite, PDFs with [pdf-lib](https://pdf-lib.js.org), QR codes with [q
 
 The Kennzahlen mapping is a starting point, not tax advice: check it against the current year's E1a form.
 
-## Support
+## Support my cats
 
-autinvoicer is free. If it saves you time, you can support it on [GitHub Sponsors](https://github.com/sponsors/GustafMos) or [Ko-fi](https://ko-fi.com/ripscorpy).
+If you want to support me and my projects, help me fund tasty anti-allergenic food for my two cats, **Carla-Mittersteig von Starhemberg** and **Rosa-Luxemburg von Starhemberg**. <3 Thank you!
+
+**Ko-fi:** <https://ko-fi.com/ripscorpy> · **GitHub Sponsors:** <https://github.com/sponsors/GustafMos> · [FUNDING.md](FUNDING.md)
 
 ## License
 
