@@ -91,7 +91,7 @@ export function openWizard({ profile, onDone, rerun }: WizardOpts) {
         h('h2', {}, 'Welcome to autinvoicer'),
         h('p', {}, 'A few quick questions about you, then you can write your first invoice. Labels and the footnote text have sensible defaults you can change later in Settings.'),
         h('div', { class: 'callout warn' }, DISCLAIMER),
-        h('p', { class: 'muted' }, 'Your data stays on this computer: in this browser and in a save folder you choose. Nothing is uploaded.'),
+        h('p', { class: 'muted' }, 'Your data stays on this computer: in this browser and in a save folder you choose. Nothing is uploaded, also when you use the website version: there is no server behind it.'),
         h(
           'div',
           { class: 'row' },

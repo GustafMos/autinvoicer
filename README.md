@@ -6,42 +6,31 @@ A local, private invoice generator for freelancers in Austria: save your clients
 
 ## Using it
 
-1. Get `autinvoicer.html` (build it with `npm run build`, the file is `dist/index.html`).
-2. Open it in **Edge or Chrome**. It runs entirely offline from your disk.
-3. Go to **Settings**: enter your details, logo and font, or import a backup / starter file.
-4. **Choose a save folder** (button in the top bar or Settings), ideally the folder next to the HTML file. Every change is saved automatically to `autinvoicer-data.json` there, with a daily copy in `backups/`, PDFs by year, receipts and reports.
-5. **Clients** → add your clients once. **+ New invoice** → pick a client, add lines, check the preview, **Issue & save PDF**.
+**Online:** open <https://gustafmos.github.io/autinvoicer/> in **Edge or Chrome**.
+**Offline:** download `index.html` from the latest build (or run `npm run build` and take `dist/index.html`) and open it from your disk.
+
+1. The first time, a short setup asks for your name, address, IBAN, tax mode, contact details and logo. Everything else has defaults you can change in **Settings**.
+2. **Choose a save folder** (button in the top bar or Settings). Every change is saved automatically to `autinvoicer-data.json` there, with a daily copy in `backups/`, PDFs by year, receipts and reports.
+3. **Clients** → add your clients once. **+ New invoice** → pick a client, add lines, check the preview, **Issue & save PDF**.
 
 The browser keeps a working copy; the save folder is the durable one. Opening the app in a new browser and choosing the same folder loads the save file.
 
-## Status
-
-v0.2: invoices, clients, settings, PDF export, payment QR code, checks, backup and import, income & expenses with year-end export.
-
-## Planned features (v1)
-
-- **Business profile**: name, address, IBAN, UID, contact lines, logo, fonts, tax mode
-- **Clients**: add, edit, save and search; each client remembers country, UID, currency and a default service line
-- **Invoices**: pick a client, service period and line items; number and due date are filled in for you
-- **Sequential numbering** per year (`YYYY-NNN`), no gaps or duplicates, locked once exported
-- **PDF export** from an editable [Typst](https://typst.app) template, with optional SEPA (EPC) payment QR code
-- **Tax modes**: Kleinunternehmerregelung, regular VAT, EU reverse charge, non-EU business clients, foreign currency with euro equivalent
-- **Pre-export checks** against the usual Austrian invoice requirements (§11 UStG)
-- **Backup**: export and import everything as one file
-
 ## Your data stays on your computer
 
-There is no server and no account. Clients, invoices, logos and fonts live in a data folder you choose on your own machine. The `data/` folder in this repo is ignored by git, so personal data is never committed.
+There is no server, no account and no tracking, also on the GitHub Pages version: that is just the same static file served over https. Your clients, invoices, receipts, logo and fonts live only in your browser (IndexedDB) and in the save folder you pick. Nothing is ever uploaded. If you clear your browser data, the save folder still has everything.
 
-## Milestones
+Each browser and each address (the website vs. a file on disk) keeps its own working copy. To move between them, choose the same save folder, or use **Settings → Download backup** and import it on the other side.
 
-1. ✓ Repo, README, disclaimer, license
-2. ✓ Business profile and client list
-3. ✓ Invoice form and PDF export
-4. ✓ Numbering, invoice list, paid / open, duplicate
-5. ✓ Tax modes and pre-export checks
-6. ✓ SEPA QR code and template settings (logo, colours, fonts, labels)
-7. Privacy audit, then public release
+## What it does
+
+- **Business profile**: name, address, IBAN/BIC, UID, contact lines, logo, fonts, labels in English or German
+- **Clients**: country, UID, currency, tax mode and a default service line per client
+- **Invoices**: sequential numbering per year (`YYYY-NNN`), due date shortcuts, paid / open / overdue, duplicate
+- **PDF export** with optional SEPA (EPC) payment QR code
+- **Tax modes**: Kleinunternehmerregelung, regular VAT, EU reverse charge, non-EU business clients, foreign currency with the euro amount used for all totals
+- **Checks** against the usual Austrian invoice requirements (§11 UStG) before you issue
+- **Income & expenses** with receipt photos, E1a categories and a year-end summary (see below)
+- **Dark mode**, backup and import
 
 ## Development
 
