@@ -1,0 +1,16 @@
+# Personal data: never commit real invoices, clients, logos or fonts
+data/
+*.docx
+*.dotm
+*.pdf
+!examples/**/*.pdf
+fonts/private/
+
+# Build and tooling
+node_modules/
+dist/
+.vite/
+.env
+.env.*
+.DS_Store
+Thumbs.db

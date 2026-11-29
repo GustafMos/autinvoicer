@@ -1,0 +1,11 @@
+{
+  "id": "example-gmbh",
+  "name": "Example GmbH",
+  "street": "Musterstraße 1",
+  "postcode": "1010",
+  "city": "Wien",
+  "country": "AT",
+  "uid": "",
+  "currency": "EUR",
+  "defaultService": "Video editing incl. equipment"
+}
