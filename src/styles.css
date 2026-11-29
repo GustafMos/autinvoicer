@@ -181,3 +181,7 @@ details.callout ul { margin: 8px 0 0; padding-left: 18px; }
 ul.files { margin: 0 0 10px; padding-left: 18px; line-height: 1.7; }
 ul.files code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
 .kpis.three { grid-template-columns: repeat(3, 1fr); }
+/* Top bar wraps on narrow windows so the save and theme buttons never fall off screen */
+.topbar { flex-wrap: wrap; row-gap: 8px; }
+.topbar nav { flex: 1 1 auto; min-width: 0; overflow-x: auto; }
+.topbar .tab { white-space: nowrap; }

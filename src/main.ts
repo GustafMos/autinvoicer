@@ -616,7 +616,7 @@ const readTheme = (): Theme => {
 const applyTheme = (t: Theme) => {
   if (t === 'auto') document.documentElement.removeAttribute('data-theme');
   else document.documentElement.setAttribute('data-theme', t);
-  themeToggle.textContent = { auto: '◐ Auto', light: '☀ Light', dark: '☾ Dark' }[t];
+  themeToggle.textContent = { auto: 'Theme: Auto', light: 'Theme: Light', dark: 'Theme: Dark' }[t];
   themeToggle.title = 'Theme: click to switch between automatic, light and dark';
 };
 const themeToggle = h('button', {
