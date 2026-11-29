@@ -4,9 +4,19 @@ A local, private invoice generator for freelancers in Austria: save your clients
 
 > **Disclaimer.** This software helps you create invoices. It is **not tax or legal advice**. Tax rules change and every situation is different: check every invoice yourself, or with a Steuerberater, before you send it. The software is provided "as is", without warranty of any kind (see [LICENSE](LICENSE)).
 
+## Using it
+
+1. Get `autinvoicer.html` (build it with `npm run build`, the file is `dist/index.html`).
+2. Open it in **Edge or Chrome**. It runs entirely offline from your disk.
+3. Go to **Settings**: enter your details, logo and font, or import a backup / starter file.
+4. Optional: **Settings → Choose data folder**. PDFs are then saved there in a folder per year, plus an `autinvoicer-data.json` backup after every change.
+5. **Clients** → add your clients once. **+ New invoice** → pick a client, add lines, check the preview, **Issue & save PDF**.
+
+Data lives in the browser's storage for that file. Keep the data folder or download backups regularly: clearing browser data removes the in-browser copy.
+
 ## Status
 
-Early development. See the milestones below.
+v0.1: invoices, clients, settings, PDF export, payment QR code, checks, backup and import.
 
 ## Planned features (v1)
 
@@ -15,7 +25,7 @@ Early development. See the milestones below.
 - **Invoices**: pick a client, service period and line items; number and due date are filled in for you
 - **Sequential numbering** per year (`YYYY-NNN`), no gaps or duplicates, locked once exported
 - **PDF export** from an editable [Typst](https://typst.app) template, with optional SEPA (EPC) payment QR code
-- **Tax modes**: Kleinunternehmerregelung, regular VAT, EU reverse charge, foreign currency with euro equivalent
+- **Tax modes**: Kleinunternehmerregelung, regular VAT, EU reverse charge, non-EU business clients, foreign currency with euro equivalent
 - **Pre-export checks** against the usual Austrian invoice requirements (§11 UStG)
 - **Backup**: export and import everything as one file
 
@@ -25,17 +35,28 @@ There is no server and no account. Clients, invoices, logos and fonts live in a 
 
 ## Milestones
 
-1. Repo, README, disclaimer, license
-2. Business profile and client list
-3. Invoice form and PDF export
-4. Numbering, invoice list, paid / open, duplicate
-5. Tax modes and pre-export checks
-6. SEPA QR code and template settings (logo, colours, fonts, labels)
+1. ✓ Repo, README, disclaimer, license
+2. ✓ Business profile and client list
+3. ✓ Invoice form and PDF export
+4. ✓ Numbering, invoice list, paid / open, duplicate
+5. ✓ Tax modes and pre-export checks
+6. ✓ SEPA QR code and template settings (logo, colours, fonts, labels)
 7. Privacy audit, then public release
 
-## Tech
+## Development
 
-TypeScript + Vite, Typst compiled to WebAssembly for PDFs, JSON files for data.
+```
+npm install
+npm run dev      # local dev server
+npm test         # unit tests + sample PDF render
+npm run build    # single self-contained file in dist/index.html
+```
+
+TypeScript + Vite, PDFs with [pdf-lib](https://pdf-lib.js.org), QR codes with [qrcode](https://github.com/soldair/node-qrcode), no framework. Default font: Nunito Sans (SIL Open Font License, see `src/fonts`).
+
+## Roadmap
+
+- Income & expenses: bill photos, categories, year-end Einnahmen-Ausgaben-Rechnung summary for the tax return, stats
 
 ## License
 
