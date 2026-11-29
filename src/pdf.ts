@@ -110,14 +110,20 @@ export async function renderInvoicePdf(inv: Invoice, profile: Profile): Promise<
   const drawFooter = (ctx: Ctx) => {
     const left = [profile.name, ...profile.addressLines.filter((l) => l.trim())];
     if (profile.iban) left.push(`IBAN: ${formatIban(profile.iban)}`);
-    if (profile.bic) left.push(`BIC: ${profile.bic}`);
+    if (profile.bic) left.push(`BIC/SWIFT: ${profile.bic}`);
     if (profile.uid && profile.showUidInFooter) left.push(`UID: ${profile.uid}`);
     const right = profile.contacts.filter((x) => x.value.trim()).map((x) => (x.label ? `${x.label}: ${x.value}` : x.value));
     const lastTop = H - 47; // top of the last footer line
     const step = 13.4;
     left.forEach((s, i) => text(ctx, T(s), L, lastTop - (left.length - 1 - i) * step, 11));
-    right.forEach((s, i) => text(ctx, T(s), R, lastTop - (right.length - 1 - i) * step, 11, { align: 'right' }));
-    return lastTop - (Math.max(left.length, right.length) - 1) * step;
+    const rows = Math.max(left.length, right.length);
+    const firstTop = lastTop - (rows - 1) * step;
+    // Right column: contacts from the top row down, the last one (usually the website) on the bottom row.
+    right.forEach((s, i) => {
+      const row = i === right.length - 1 ? rows - 1 : i;
+      text(ctx, T(s), R, firstTop + row * step, 11, { align: 'right' });
+    });
+    return firstTop;
   };
   let footerTop = drawFooter(c);
 
