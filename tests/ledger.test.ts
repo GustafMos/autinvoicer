@@ -46,7 +46,7 @@ describe('year report', () => {
     expect(r.monthly[2].income).toBe(1000);
     expect(r.monthly[11].expense).toBe(300);
     expect(r.expenses.map((l) => l.kz)).toEqual(['9130', '9230']);
-    expect(r.warnings.some((w) => w.includes('still open'))).toBe(true);
+    expect(r.warnings.some((w) => w.includes('not marked paid'))).toBe(true);
   });
   it('exports a semicolon CSV with German decimals', () => {
     const csv = entriesCsv(2026, [invoice({})], [entry({ amount: 12.5, description: 'Kabel "HDMI"' })]);

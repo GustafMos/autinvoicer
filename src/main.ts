@@ -52,6 +52,11 @@ async function reload() {
   clients = (await store.listClients()).sort((a, b) => a.name.localeCompare(b.name));
   invoices = (await store.listInvoices()).sort((a, b) => b.year - a.year || b.seq - a.seq);
   entries = await store.listEntries();
+  // Older data: "imported" invoices become open, or paid if a paid date is known.
+  for (const inv of invoices.filter((i) => i.status === 'imported')) {
+    inv.status = inv.paidAt ? 'paid' : 'issued';
+    await store.saveInvoice(inv);
+  }
 }
 
 function go(v: typeof view) {
@@ -85,17 +90,72 @@ function render() {
 
 // ---------------- Invoices list ----------------
 
-function statusBadge(s: Invoice['status']) {
-  const label = { draft: 'Draft', issued: 'Open', paid: 'Paid', imported: 'Imported' }[s];
-  return h('span', { class: `badge ${s}` }, label);
+function isOverdue(inv: Invoice) {
+  return inv.status === 'issued' && !!inv.dueDate && inv.dueDate < todayIso();
+}
+
+function statusBadge(inv: Invoice) {
+  if (isOverdue(inv)) return h('span', { class: 'badge overdue', title: `Due ${formatDate(inv.dueDate)}` }, '! Overdue');
+  const label = { draft: 'Draft', issued: 'Open', paid: 'Paid', imported: 'Open' }[inv.status];
+  return h('span', { class: `badge ${inv.status}` }, label);
+}
+
+let statusFilter: 'all' | 'open' | 'overdue' | 'paid' = 'all';
+
+/** Paid tick + date, editable right in the list. */
+function paidCell(inv: Invoice): HTMLElement {
+  const save = async () => {
+    await store.saveInvoice(inv);
+    await reload();
+    await persistBackup();
+    render();
+  };
+  if (inv.status === 'draft') return h('span', { class: 'muted' }, '—');
+  const paid = inv.status === 'paid';
+  return h(
+    'div',
+    { class: 'paid-cell' },
+    h('input', {
+      type: 'checkbox',
+      checked: paid,
+      title: paid ? 'Mark as unpaid' : 'Mark as paid today',
+      onChange: async (e: Event) => {
+        if ((e.target as HTMLInputElement).checked) {
+          inv.status = 'paid';
+          inv.paidAt = inv.paidAt || todayIso();
+        } else {
+          inv.status = 'issued';
+          inv.paidAt = undefined;
+        }
+        await save();
+      },
+    }),
+    paid
+      ? h('input', {
+          type: 'date',
+          value: inv.paidAt ?? '',
+          title: 'Paid on',
+          onChange: async (e: Event) => {
+            const v = (e.target as HTMLInputElement).value;
+            if (!v) return;
+            inv.paidAt = v;
+            await save();
+          },
+        })
+      : null,
+  );
 }
 
 function invoicesView(): HTMLElement {
   const years = Array.from(new Set([new Date().getFullYear(), ...invoices.map((i) => i.year)])).sort((a, b) => b - a);
-  const list = invoices.filter((i) => i.year === yearFilter);
-  const problems = sequenceProblems(list.filter((i) => i.status !== 'draft'), yearFilter);
+  const yearList = invoices.filter((i) => i.year === yearFilter);
+  const list = yearList.filter((i) =>
+    statusFilter === 'all' ? true : statusFilter === 'paid' ? i.status === 'paid' : statusFilter === 'overdue' ? isOverdue(i) : i.status === 'issued',
+  );
+  const overdue = yearList.filter(isOverdue);
+  const problems = sequenceProblems(yearList.filter((i) => i.status !== 'draft'), yearFilter);
   const sumBy = (pred: (i: Invoice) => boolean) =>
-    list.filter((i) => pred(i)).reduce((s, i) => s + (totalEur(i) ?? 0), 0);
+    yearList.filter((i) => pred(i)).reduce((s, i) => s + (totalEur(i) ?? 0), 0);
 
   const setupNeeded = !profile.name || !profile.iban;
   return h(
@@ -121,16 +181,30 @@ function invoicesView(): HTMLElement {
       'div',
       { class: 'stats' },
       h('div', {}, h('small', {}, `Invoiced ${yearFilter} (in EUR, excl. drafts)`), h('b', {}, formatAmount(sumBy((i) => i.status !== 'draft'), 'EUR'))),
-      h('div', {}, h('small', {}, 'Open'), h('b', {}, formatAmount(sumBy((i) => i.status === 'issued'), 'EUR'))),
+      h('div', {}, h('small', {}, 'Paid'), h('b', {}, formatAmount(sumBy((i) => i.status === 'paid'), 'EUR'))),
+      h('div', { class: overdue.length ? 'stat-warn' : '' }, h('small', {}, overdue.length ? `Open · ${overdue.length} overdue` : 'Open'), h('b', {}, formatAmount(sumBy((i) => i.status === 'issued'), 'EUR'))),
       h('div', {}, h('small', {}, 'Next number'), h('b', {}, formatNumber(profile.numberFormat, yearFilter, nextSeq(invoices, yearFilter)))),
     ),
     problems.length ? h('div', { class: 'callout warn' }, problems.join(' ')) : null,
+    h(
+      'div',
+      { class: 'row chips' },
+      ...(
+        [
+          ['all', `All ${yearList.length}`],
+          ['open', `Open ${yearList.filter((i) => i.status === 'issued').length}`],
+          ['overdue', `Overdue ${overdue.length}`],
+          ['paid', `Paid ${yearList.filter((i) => i.status === 'paid').length}`],
+        ] as [typeof statusFilter, string][]
+      ).map(([k, label]) => h('button', { class: `chip ${statusFilter === k ? 'active' : ''}`, onClick: () => ((statusFilter = k), render()) }, label)),
+      h('small', { class: 'muted' }, 'Tick "Paid" when the money arrives. Only paid invoices count as income.'),
+    ),
     list.length === 0
       ? h('p', { class: 'muted' }, 'No invoices for this year yet.')
       : h(
           'table',
           { class: 'list' },
-          h('thead', {}, h('tr', {}, h('th', {}, 'Number'), h('th', {}, 'Date'), h('th', {}, 'Client'), h('th', { class: 'num' }, 'Total'), h('th', {}, 'Status'), h('th', {}))),
+          h('thead', {}, h('tr', {}, h('th', {}, 'Number'), h('th', {}, 'Date'), h('th', {}, 'Client'), h('th', { class: 'num' }, 'Total'), h('th', {}, 'Due'), h('th', {}, 'Status'), h('th', {}, 'Paid'), h('th', {}))),
           h(
             'tbody',
             {},
@@ -142,18 +216,13 @@ function invoicesView(): HTMLElement {
                 h('td', {}, formatDate(inv.issueDate)),
                 h('td', {}, inv.client.name),
                 h('td', { class: 'num' }, formatTotalWithEur(inv)),
-                h('td', {}, statusBadge(inv.status)),
+                h('td', {}, formatDate(inv.dueDate)),
+                h('td', {}, statusBadge(inv)),
+                h('td', { onClick: (e: Event) => e.stopPropagation() }, paidCell(inv)),
                 h(
                   'td',
                   { class: 'actions', onClick: (e: Event) => e.stopPropagation() },
                   h('button', { onClick: () => exportPdf(inv, false) }, 'PDF'),
-                  inv.status === 'issued'
-                    ? h('button', { onClick: async () => {
-                        const d = prompt('Paid on (YYYY-MM-DD):', todayIso());
-                        if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
-                        inv.status = 'paid'; inv.paidAt = d; await store.saveInvoice(inv); await persistBackup(); render();
-                      } }, 'Mark paid')
-                    : null,
                   h('button', { onClick: () => duplicate(inv) }, 'Duplicate'),
                 ),
               ),
@@ -463,7 +532,7 @@ function invoiceEditor(id: string): HTMLElement {
   return h(
     'section',
     {},
-    h('h1', {}, inv.status === 'draft' && !stored ? 'New invoice' : `Invoice ${inv.number}`, ' ', statusBadge(inv.status)),
+    h('h1', {}, inv.status === 'draft' && !stored ? 'New invoice' : `Invoice ${inv.number}`, ' ', statusBadge(inv)),
     locked ? lockNotice : null,
     inv.status !== 'draft'
       ? h('div', { class: 'row paid-row' }, h('span', { class: 'field-label' }, 'Paid on'), input(inv.paidAt ?? '', async (v) => {

@@ -132,7 +132,7 @@ export function moneyView(ctx: MoneyCtx): HTMLElement {
       kpi(r.profit >= 0 ? 'Profit' : 'Loss', eur(r.profit), r.incomeTotal ? `${Math.round((r.profit / r.incomeTotal) * 100)}% margin` : undefined),
       profile.defaultTaxMode === 'small_business'
         ? h('div', { class: 'kpi' }, meter(r.incomeTotal, KU_LIMIT, eur, 'Kleinunternehmer limit'))
-        : kpi('Invoices paid', String(r.byClient.length ? invoices.filter((i) => (i.status === 'paid' || i.status === 'imported') && i.year === year).length : 0)),
+        : kpi('Invoices paid', String(r.byClient.length ? invoices.filter((i) => i.status === 'paid' && i.year === year).length : 0)),
     ),
     r.warnings.length ? h('details', { class: 'callout warn' }, h('summary', {}, `${r.warnings.length} thing${r.warnings.length === 1 ? '' : 's'} to check`), h('ul', {}, r.warnings.map((w) => h('li', {}, w)))) : null,
     h(

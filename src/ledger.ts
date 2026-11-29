@@ -94,7 +94,7 @@ export function afaForYear(cost: number, isoDate: string, years: number, year: n
   return idx >= 0 && idx < schedule.length ? schedule[idx] : 0;
 }
 
-/** Income from invoices in EUR, counted on the paid date (imported invoices: issue date unless a paid date is set). */
+/** Income from paid invoices in EUR, counted on the paid date (cash basis). */
 export interface InvoiceIncome {
   invoice: Invoice;
   date: string;
@@ -106,7 +106,7 @@ export interface InvoiceIncome {
 export function invoiceIncome(invoices: Invoice[], year: number): InvoiceIncome[] {
   const out: InvoiceIncome[] = [];
   for (const inv of invoices) {
-    if (inv.status === 'draft' || inv.status === 'issued') continue;
+    if (inv.status !== 'paid') continue;
     const date = inv.paidAt || inv.issueDate;
     if (Number(date.slice(0, 4)) !== year) continue;
     const t = totals(inv).total;
@@ -157,9 +157,10 @@ export function yearReport(year: number, invoices: Invoice[], entries: Entry[], 
   const missing = inc.filter((i) => i.missingRate).length;
   if (missing) warnings.push(`${missing} foreign-currency invoice(s) have no exchange rate and count as 0 €.`);
   const assumed = inc.filter((i) => i.assumedDate).length;
-  if (assumed) warnings.push(`${assumed} imported invoice(s) are counted on their issue date. Set the paid date if the money arrived in another year.`);
-  const open = invoices.filter((i) => i.status === 'issued' && i.year === year).length;
-  if (open) warnings.push(`${open} invoice(s) from ${year} are still open and not counted until paid.`);
+  if (assumed) warnings.push(`${assumed} paid invoice(s) have no paid date and are counted on their issue date.`);
+  const open = invoices.filter((i) => i.status === 'issued' && i.year === year);
+  if (open.length)
+    warnings.push(`${open.length} invoice(s) from ${year} are not marked paid yet (${open.map((i) => i.number).join(', ')}) and are not counted as income. Tick "Paid" in the invoice list when the money arrives.`);
 
   const byCat = new Map<string, number>();
   const assets: { entry: Entry; afa: number }[] = [];

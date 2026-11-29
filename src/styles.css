@@ -138,3 +138,11 @@ details.callout ul { margin: 8px 0 0; padding-left: 18px; }
 }
 .row > select { width: auto; }
 .row.quick button { padding: 3px 10px; font-size: 13px; }
+.badge.overdue { background: #fde7e5; color: var(--err); }
+.stats .stat-warn b { color: var(--err); }
+.stats { grid-template-columns: repeat(4, 1fr); }
+.chips { margin-bottom: 10px; }
+.chip { border-radius: 99px; padding: 4px 12px; font-size: 13px; }
+.chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+.paid-cell { display: flex; align-items: center; gap: 6px; }
+.paid-cell input[type=date] { width: 140px; padding: 3px 6px; font-size: 13px; }
