@@ -43,9 +43,9 @@ main { flex: 1; padding: 20px; max-width: 1400px; width: 100%; margin: 0 auto; }
 h1 { font-size: 22px; margin: 4px 0 16px; display: flex; align-items: center; gap: 10px; }
 h2 { font-size: 17px; margin: 0 0 12px; }
 h3 { font-size: 14px; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
-button { font: inherit; padding: 7px 12px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; cursor: pointer; }
-button:hover:not(:disabled) { border-color: var(--line-strong); }
-button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button, a.button { font: inherit; padding: 7px 12px; border: 1px solid var(--line); background: var(--card); border-radius: 8px; cursor: pointer; }
+button:hover:not(:disabled), a.button:hover { border-color: var(--line-strong); }
+button.primary, a.button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
 button.danger { color: var(--err); }
 button.icon { padding: 4px 10px; }
 button:disabled { opacity: .5; cursor: default; }
@@ -213,3 +213,5 @@ ul.files code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
 .choices.three { grid-template-columns: repeat(3, 1fr); }
 @media (max-width: 720px) { .choices.three { grid-template-columns: 1fr; } }
 .card.workplace .row { flex-wrap: wrap; margin-top: 10px; }
+a.button { display: inline-block; text-decoration: none; }
+a.button:not(.primary) { color: inherit; }

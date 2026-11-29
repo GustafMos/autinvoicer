@@ -23,6 +23,8 @@ let year = new Date().getFullYear();
 let editing: Entry | null = null;
 let filter: 'all' | EntryKind = 'all';
 
+export const isEditingEntry = () => editing !== null;
+
 const eur = (n: number) => formatAmount(Math.round(n * 100) / 100, 'EUR');
 
 function dataUrlToBytes(url: string): Uint8Array {
