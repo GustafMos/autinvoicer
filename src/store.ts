@@ -38,24 +38,27 @@ function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) 
 export const kvGet = <T>(key: string) => tx<T | undefined>('kv', 'readonly', (s) => s.get(key) as IDBRequest<T | undefined>);
 export const kvSet = (key: string, value: unknown) => tx('kv', 'readwrite', (s) => void s.put(value, key));
 
+/** Data writes go through here so every change triggers an auto-save to the save folder. */
+const write = <T>(p: Promise<T>) => p.then((r) => (scheduleSave(), r));
+
 export async function loadProfile(): Promise<Profile> {
   const p = await kvGet<Profile>('profile');
   const d = defaultProfile();
   return p ? { ...d, ...p, labels: { ...d.labels, ...p.labels } } : d;
 }
-export const saveProfile = (p: Profile) => kvSet('profile', p);
+export const saveProfile = (p: Profile) => write(kvSet('profile', p));
 
 export const listClients = () => tx<Client[]>('clients', 'readonly', (s) => s.getAll() as IDBRequest<Client[]>);
-export const saveClient = (c: Client) => tx('clients', 'readwrite', (s) => void s.put(c));
-export const deleteClient = (id: string) => tx('clients', 'readwrite', (s) => void s.delete(id));
+export const saveClient = (c: Client) => write(tx('clients', 'readwrite', (s) => void s.put(c)));
+export const deleteClient = (id: string) => write(tx('clients', 'readwrite', (s) => void s.delete(id)));
 
 export const listInvoices = () => tx<Invoice[]>('invoices', 'readonly', (s) => s.getAll() as IDBRequest<Invoice[]>);
-export const saveInvoice = (i: Invoice) => tx('invoices', 'readwrite', (s) => void s.put(i));
-export const deleteInvoice = (id: string) => tx('invoices', 'readwrite', (s) => void s.delete(id));
+export const saveInvoice = (i: Invoice) => write(tx('invoices', 'readwrite', (s) => void s.put(i)));
+export const deleteInvoice = (id: string) => write(tx('invoices', 'readwrite', (s) => void s.delete(id)));
 
 export const listEntries = () => tx<Entry[]>('entries', 'readonly', (s) => s.getAll() as IDBRequest<Entry[]>);
-export const saveEntry = (e: Entry) => tx('entries', 'readwrite', (s) => void s.put(e));
-export const deleteEntry = (id: string) => tx('entries', 'readwrite', (s) => void s.delete(id));
+export const saveEntry = (e: Entry) => write(tx('entries', 'readwrite', (s) => void s.put(e)));
+export const deleteEntry = (id: string) => write(tx('entries', 'readwrite', (s) => void s.delete(id)));
 
 // ---------- Backup ----------
 
@@ -100,9 +103,28 @@ type DirHandle = FileSystemDirectoryHandle & {
 
 export const folderSupported = () => typeof (window as any).showDirectoryPicker === 'function';
 
+export const DATA_FILE = 'autinvoicer-data.json';
+
+/** Live status of the save folder, shown in the top bar. */
+export interface SaveStatus {
+  state: 'none' | 'ok' | 'saving' | 'needs-permission' | 'error' | 'unsupported';
+  folder?: string;
+  lastSaved?: Date;
+  error?: string;
+}
+let status: SaveStatus = { state: folderSupported() ? 'none' : 'unsupported' };
+const listeners = new Set<(s: SaveStatus) => void>();
+export const onSaveStatus = (fn: (s: SaveStatus) => void) => (listeners.add(fn), fn(status), () => listeners.delete(fn));
+const setStatus = (s: Partial<SaveStatus>) => {
+  status = { ...status, ...s };
+  listeners.forEach((fn) => fn(status));
+};
+export const saveStatus = () => status;
+
 export async function chooseFolder(): Promise<string> {
-  const h: DirHandle = await (window as any).showDirectoryPicker({ id: 'autinvoicer', mode: 'readwrite' });
+  const h: DirHandle = await (window as any).showDirectoryPicker({ id: 'autinvoicer', mode: 'readwrite', startIn: 'desktop' });
   await kvSet('folder', h);
+  setStatus({ state: 'ok', folder: h.name, error: undefined });
   return h.name;
 }
 
@@ -113,14 +135,44 @@ export async function folderName(): Promise<string | undefined> {
 
 export async function forgetFolder() {
   await kvSet('folder', undefined);
+  setStatus({ state: 'none', folder: undefined });
 }
 
-async function folder(): Promise<DirHandle | undefined> {
+/** Returns the folder if we may write to it. Only asks for permission when `interactive` (needs a click). */
+async function folder(interactive = false): Promise<DirHandle | undefined> {
   const h = await kvGet<DirHandle>('folder');
   if (!h) return undefined;
   let p = (await h.queryPermission?.({ mode: 'readwrite' })) ?? 'granted';
-  if (p !== 'granted') p = (await h.requestPermission?.({ mode: 'readwrite' })) ?? 'denied';
-  return p === 'granted' ? h : undefined;
+  if (p !== 'granted' && interactive) {
+    try {
+      p = (await h.requestPermission?.({ mode: 'readwrite' })) ?? 'denied';
+    } catch {
+      p = 'denied';
+    }
+  }
+  if (p !== 'granted') {
+    setStatus({ state: 'needs-permission', folder: h.name });
+    return undefined;
+  }
+  return h;
+}
+
+/** Checks the save folder on startup without prompting. */
+export async function initSaveFolder(): Promise<void> {
+  if (!folderSupported()) return;
+  const h = await kvGet<DirHandle>('folder');
+  if (!h) return setStatus({ state: 'none' });
+  const ok = await folder(false);
+  if (ok) setStatus({ state: 'ok', folder: h.name });
+}
+
+/** Asks again for access to the save folder (call from a click), then saves. */
+export async function reconnectFolder(): Promise<boolean> {
+  const dir = await folder(true);
+  if (!dir) return false;
+  setStatus({ state: 'ok', folder: dir.name });
+  await saveNow();
+  return true;
 }
 
 async function writeFile(dir: FileSystemDirectoryHandle, name: string, data: Blob | string) {
@@ -148,11 +200,48 @@ export async function saveFileToFolder(path: string[], fileName: string, data: B
   return true;
 }
 
-export async function saveBackupToFolder(): Promise<boolean> {
+/**
+ * Writes everything to autinvoicer-data.json in the save folder, plus one dated copy per day
+ * in backups/ (so a mistake can always be undone by importing yesterday's file).
+ */
+export async function saveNow(): Promise<boolean> {
   const dir = await folder();
   if (!dir) return false;
-  await writeFile(dir, 'autinvoicer-data.json', JSON.stringify(await exportBackup(), null, 2));
-  return true;
+  setStatus({ state: 'saving' });
+  try {
+    const json = JSON.stringify(await exportBackup(), null, 1);
+    await writeFile(dir, DATA_FILE, json);
+    const day = new Date().toISOString().slice(0, 10);
+    const backups = await dir.getDirectoryHandle('backups', { create: true });
+    await writeFile(backups, `autinvoicer-data-${day}.json`, json);
+    setStatus({ state: 'ok', folder: dir.name, lastSaved: new Date(), error: undefined });
+    return true;
+  } catch (e: any) {
+    setStatus({ state: 'error', error: e?.message ?? String(e) });
+    return false;
+  }
+}
+
+/** Kept for older call sites. */
+export const saveBackupToFolder = saveNow;
+
+let timer: ReturnType<typeof setTimeout> | undefined;
+/** Debounced auto-save after every change. */
+export function scheduleSave() {
+  clearTimeout(timer);
+  timer = setTimeout(() => void saveNow(), 600);
+}
+
+/** Reads autinvoicer-data.json from the save folder, if present. */
+export async function readDataFile(): Promise<Backup | undefined> {
+  const dir = await folder();
+  if (!dir) return undefined;
+  try {
+    const fh = await dir.getFileHandle(DATA_FILE);
+    return JSON.parse(await (await fh.getFile()).text());
+  } catch {
+    return undefined;
+  }
 }
 
 export function download(name: string, data: Blob) {

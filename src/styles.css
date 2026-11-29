@@ -146,3 +146,10 @@ details.callout ul { margin: 8px 0 0; padding-left: 18px; }
 .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
 .paid-cell { display: flex; align-items: center; gap: 6px; }
 .paid-cell input[type=date] { width: 140px; padding: 3px 6px; font-size: 13px; }
+.save-ind { border-radius: 99px; font-size: 13px; padding: 5px 12px; white-space: nowrap; }
+.save-ind.ok { color: var(--ok); border-color: #cfe7d6; background: #f1f9f3; }
+.save-ind.warn { color: var(--warn); border-color: #f0d9a8; background: #fff6e6; font-weight: 600; }
+.save-ind.err { color: var(--err); border-color: #f3c4bf; background: #fdeceb; font-weight: 600; }
+ul.files { margin: 0 0 10px; padding-left: 18px; line-height: 1.7; }
+ul.files code { background: #f0eee9; padding: 1px 5px; border-radius: 4px; }
+.kpis.three { grid-template-columns: repeat(3, 1fr); }

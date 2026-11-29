@@ -42,7 +42,7 @@ let profile: Profile;
 let clients: Client[] = [];
 let invoices: Invoice[] = [];
 let entries: Entry[] = [];
-let view: { name: 'invoices' } | { name: 'invoice'; id: string } | { name: 'clients'; id?: string } | { name: 'money' } | { name: 'settings' } = { name: 'invoices' };
+let view: { name: 'invoices' } | { name: 'invoice'; id: string } | { name: 'clients'; id?: string } | { name: 'expenses' } | { name: 'overview' } | { name: 'settings' } = { name: 'invoices' };
 let yearFilter = new Date().getFullYear();
 
 const app = document.getElementById('app')!;
@@ -74,7 +74,8 @@ function render() {
       'header',
       { class: 'topbar' },
       h('div', { class: 'brand' }, 'autinvoicer'),
-      h('nav', {}, tab('invoices', 'Invoices', { name: 'invoices' }), tab('clients', 'Clients', { name: 'clients' }), tab('money', 'Income & expenses', { name: 'money' }), tab('settings', 'Settings', { name: 'settings' })),
+      h('nav', {}, tab('invoices', 'Invoices', { name: 'invoices' }), tab('expenses', 'Expenses', { name: 'expenses' }), tab('overview', 'Overview & taxes', { name: 'overview' }), tab('clients', 'Clients', { name: 'clients' }), tab('settings', 'Settings', { name: 'settings' })),
+      saveIndicator,
       h('button', { class: 'primary', onClick: newInvoice }, '+ New invoice'),
     ),
   );
@@ -83,7 +84,7 @@ function render() {
   if (view.name === 'invoices') main.append(invoicesView());
   else if (view.name === 'invoice') main.append(invoiceEditor(view.id));
   else if (view.name === 'clients') main.append(clientsView(view.id));
-  else if (view.name === 'money') main.append(moneyView({ profile, invoices, entries, refresh: async () => { await reload(); render(); } }));
+  else if (view.name === 'expenses' || view.name === 'overview') main.append(moneyView({ profile, invoices, entries, refresh: async () => { await reload(); render(); } }, view.name));
   else main.append(settingsView());
   app.append(h('footer', { class: 'disclaimer' }, DISCLAIMER));
 }
@@ -158,9 +159,17 @@ function invoicesView(): HTMLElement {
     yearList.filter((i) => pred(i)).reduce((s, i) => s + (totalEur(i) ?? 0), 0);
 
   const setupNeeded = !profile.name || !profile.iban;
+  const st = store.saveStatus().state;
+  const saveBanner =
+    st === 'none' && (invoices.length || clients.length)
+      ? h('div', { class: 'callout warn row between' }, h('span', {}, h('b', {}, 'Your data is only inside this browser. '), 'Choose a save folder (for example the folder next to autinvoicer.html) and everything is saved there automatically.'), h('button', { class: 'primary', onClick: () => connectSaveFolder() }, 'Choose save folder'))
+      : st === 'needs-permission'
+        ? h('div', { class: 'callout warn row between' }, h('span', {}, 'The browser needs your OK to keep saving to your folder.'), h('button', { class: 'primary', onClick: async () => { if (await store.reconnectFolder()) { toast('Saving to your folder again'); render(); } } }, 'Allow saving'))
+        : null;
   return h(
     'section',
     {},
+    saveBanner,
     setupNeeded
       ? h(
           'div',
@@ -564,12 +573,60 @@ async function exportPdf(inv: Invoice, announce: boolean) {
 }
 
 async function persistBackup() {
-  try {
-    await store.saveBackupToFolder();
-  } catch {
-    /* folder not available: data is still in the browser */
-  }
+  store.scheduleSave(); // every store write already schedules this; kept for clarity
 }
+
+// ---------------- Save file ----------------
+
+/**
+ * Connects a save folder. If the folder already holds autinvoicer-data.json:
+ * - this browser has no data yet -> load the file;
+ * - both have data -> keep this browser's data (the working copy) and park the old file in backups/.
+ */
+async function connectSaveFolder() {
+  try {
+    await store.chooseFolder();
+  } catch {
+    return; // cancelled
+  }
+  const existing = await store.readDataFile();
+  const localEmpty = invoices.length === 0 && clients.length === 0 && entries.length === 0;
+  if (existing && localEmpty) {
+    const r = await store.importBackup(existing, { replaceProfile: true });
+    await reload();
+    toast(`Loaded ${r.invoices} invoices, ${r.clients} clients and ${r.entries} entries from the save file`);
+  } else if (existing) {
+    await store.saveFileToFolder(['backups'], `autinvoicer-data-replaced-${new Date().toISOString().replace(/[:.]/g, '-')}.json`, JSON.stringify(existing));
+  }
+  await store.saveNow();
+  render();
+}
+
+const saveIndicator = h('button', { class: 'save-ind' });
+store.onSaveStatus((s) => {
+  const t = s.lastSaved ? s.lastSaved.toLocaleTimeString('de-AT', { hour: '2-digit', minute: '2-digit' }) : '';
+  const map: Record<string, [string, string, string]> = {
+    ok: ['ok', `✓ Saved${t ? ' ' + t : ''}`, `Saved to ${s.folder}\\${store.DATA_FILE} (plus a daily copy in ${s.folder}\\backups). Click to save now.`],
+    saving: ['ok', 'Saving…', ''],
+    none: ['warn', '! Not saved to a file', 'Your data is only inside this browser. Click to choose a save folder.'],
+    'needs-permission': ['warn', '! Click to keep saving', `Allow access to ${s.folder} again so changes keep saving there.`],
+    error: ['err', '! Save failed', s.error ?? ''],
+    unsupported: ['warn', 'Browser only', 'This browser cannot save to a folder: use Edge or Chrome, or download backups in Settings.'],
+  };
+  const [cls, label, title] = map[s.state];
+  saveIndicator.className = `save-ind ${cls}`;
+  saveIndicator.textContent = label;
+  saveIndicator.title = title;
+});
+saveIndicator.addEventListener('click', async () => {
+  const s = store.saveStatus();
+  if (s.state === 'needs-permission') {
+    if (await store.reconnectFolder()) toast('Saving to your folder again');
+  } else if (s.state === 'none' || s.state === 'error') await connectSaveFolder();
+  else if (s.state === 'ok') {
+    if (await store.saveNow()) toast(`Saved to ${s.folder}\\${store.DATA_FILE}`);
+  } else go({ name: 'settings' });
+});
 
 // ---------------- Clients ----------------
 
@@ -665,7 +722,7 @@ function settingsView(): HTMLElement {
   const p: Profile = JSON.parse(JSON.stringify(profile));
   const L = p.labels;
   const folderInfo = h('span', { class: 'muted' }, 'Checking…');
-  store.folderName().then((n) => (folderInfo.textContent = n ? `Connected: ${n}` : 'No folder connected: PDFs are downloaded instead.'));
+  store.folderName().then((n) => (folderInfo.textContent = n ? `Save folder: ${n}` : 'No save folder yet: data is only in this browser.'));
 
   const addrBox = h('div', { class: 'stack' });
   const renderAddr = () => addrBox.replaceChildren(...p.addressLines.map((l, i) => input(l, (v) => (p.addressLines[i] = v), { placeholder: i === 0 ? 'Street and number' : 'Postcode City, Country' })));
@@ -799,15 +856,25 @@ function settingsView(): HTMLElement {
     h(
       'div',
       { class: 'card form' },
-      h('h2', {}, 'Data'),
-      h('p', {}, 'Everything is stored in this browser on this computer. Connect a folder so PDFs and a backup file are saved there automatically (Edge or Chrome).'),
+      h('h2', {}, 'Save file'),
+      h('p', {}, 'Pick a save folder, ideally the folder next to autinvoicer.html. Every change is then saved automatically to these files in it:'),
+      h(
+        'ul',
+        { class: 'files' },
+        h('li', {}, h('code', {}, store.DATA_FILE), ' – everything: settings, clients, invoices, expenses and receipt photos'),
+        h('li', {}, h('code', {}, 'backups\\autinvoicer-data-YYYY-MM-DD.json'), ' – one copy per day, to go back if something goes wrong'),
+        h('li', {}, h('code', {}, '2026\\…pdf'), ' – your exported invoice PDFs, by year'),
+        h('li', {}, h('code', {}, 'receipts\\2026\\…'), ' and ', h('code', {}, 'reports\\'), ' – receipt files and year-end summaries'),
+      ),
+      h('p', { class: 'muted' }, 'To move to another computer or browser: copy the folder, open autinvoicer.html there and choose the same folder. The app loads the save file if it has no data yet. After restarting the browser you may need to click the save button in the top bar once to allow access again.'),
       h(
         'div',
         { class: 'row' },
         folderInfo,
         store.folderSupported()
-          ? h('button', { onClick: async () => { try { const n = await store.chooseFolder(); folderInfo.textContent = `Connected: ${n}`; await persistBackup(); } catch { /* cancelled */ } } }, 'Choose data folder')
-          : h('span', { class: 'muted' }, '(This browser cannot save to a folder.)'),
+          ? h('button', { class: 'primary', onClick: () => connectSaveFolder() }, 'Choose save folder')
+          : h('span', { class: 'muted' }, '(This browser cannot save to a folder: use Edge or Chrome.)'),
+        h('button', { onClick: async () => { if (await store.saveNow()) toast('Saved'); else toast('No save folder connected yet', 'error'); } }, 'Save now'),
       ),
       h(
         'div',
@@ -847,6 +914,15 @@ function settingsView(): HTMLElement {
 
 async function boot() {
   await reload();
+  await store.initSaveFolder();
+  // New browser, existing save folder: load the save file.
+  if (store.saveStatus().state === 'ok' && invoices.length === 0 && clients.length === 0) {
+    const data = await store.readDataFile();
+    if (data) {
+      await store.importBackup(data, { replaceProfile: true });
+      await reload();
+    }
+  }
   const accepted = await store.kvGet<boolean>('disclaimerAccepted');
   if (!accepted) {
     const dlg = h(

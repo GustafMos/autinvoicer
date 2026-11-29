@@ -9,10 +9,10 @@ A local, private invoice generator for freelancers in Austria: save your clients
 1. Get `autinvoicer.html` (build it with `npm run build`, the file is `dist/index.html`).
 2. Open it in **Edge or Chrome**. It runs entirely offline from your disk.
 3. Go to **Settings**: enter your details, logo and font, or import a backup / starter file.
-4. Optional: **Settings → Choose data folder**. PDFs are then saved there in a folder per year, plus an `autinvoicer-data.json` backup after every change.
+4. **Choose a save folder** (button in the top bar or Settings), ideally the folder next to the HTML file. Every change is saved automatically to `autinvoicer-data.json` there, with a daily copy in `backups/`, PDFs by year, receipts and reports.
 5. **Clients** → add your clients once. **+ New invoice** → pick a client, add lines, check the preview, **Issue & save PDF**.
 
-Data lives in the browser's storage for that file. Keep the data folder or download backups regularly: clearing browser data removes the in-browser copy.
+The browser keeps a working copy; the save folder is the durable one. Opening the app in a new browser and choosing the same folder loads the save file.
 
 ## Status
 
@@ -58,6 +58,7 @@ TypeScript + Vite, PDFs with [pdf-lib](https://pdf-lib.js.org), QR codes with [q
 
 - Record bills and other income with photos or PDFs of the receipts (photos are shrunk to keep data small)
 - Categories mapped to the Kennzahlen of the E1a form, business-use percentage, depreciation (AfA, half-year rule) for equipment over 1,000 €
+- Employment pay (e.g. a marginal job) recorded separately: shown for your overview, not part of the E1a profit or the Kleinunternehmer limit
 - Paid invoices count as income automatically on the day they were paid (cash basis)
 - Stats: income vs expenses per month, profit so far, spending by category, income by client, Kleinunternehmer limit
 - Year-end export: summary PDF (Einnahmen-Ausgaben-Rechnung), semicolon CSV for Excel or your Steuerberater, all receipts as ZIP

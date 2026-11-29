@@ -42,6 +42,14 @@ export const GWG_LIMIT = 1000; // geringwertige Wirtschaftsgüter: net cost up t
 export const CATEGORIES: Category[] = [
   { id: 'fees', kind: 'income', name: 'Other business income', kz: '9040', kzName: 'Erlöse / Betriebseinnahmen', hint: 'Income not covered by an invoice in this app' },
   { id: 'other_income', kind: 'income', name: 'Other income (e.g. insurance payout, sold equipment)', kz: '9090', kzName: 'Übrige Erträge / Betriebseinnahmen' },
+  {
+    id: 'employment',
+    kind: 'income',
+    name: 'Employment pay (e.g. marginal job)',
+    kz: 'L16',
+    kzName: 'Nichtselbständige Einkünfte (Lohnzettel, nicht in der E1a)',
+    hint: 'Your employer reports this on the Lohnzettel (L16). Shown separately, not part of your business profit or the Kleinunternehmer limit.',
+  },
   { id: 'materials', kind: 'expense', name: 'Materials & goods for jobs', kz: '9100', kzName: 'Waren, Roh- und Hilfsstoffe' },
   { id: 'freelancers', kind: 'expense', name: 'Freelancers & subcontractors', kz: '9110', kzName: 'Fremdpersonal und Fremdleistungen' },
   { id: 'equipment', kind: 'expense', name: 'Equipment up to 1,000 € (GWG)', kz: '9130', kzName: 'Abschreibungen (inkl. GWG)', hint: 'Camera parts, lenses, computer, etc. up to 1,000 € net' },
@@ -127,6 +135,8 @@ export interface YearReport {
   income: KzLine[];
   expenses: KzLine[];
   incomeTotal: number;
+  employmentTotal: number; // separate: not business income
+  employment: Entry[];
   expenseTotal: number;
   profit: number;
   monthly: { income: number; expense: number }[]; // 12 months
@@ -163,11 +173,16 @@ export function yearReport(year: number, invoices: Invoice[], entries: Entry[], 
     warnings.push(`${open.length} invoice(s) from ${year} are not marked paid yet (${open.map((i) => i.number).join(', ')}) and are not counted as income. Tick "Paid" in the invoice list when the money arrives.`);
 
   const byCat = new Map<string, number>();
+  const employment: Entry[] = [];
   const assets: { entry: Entry; afa: number }[] = [];
   for (const e of entries) {
     const cat = categoryById(e.category);
     if (e.kind === 'income') {
       if (Number(e.date.slice(0, 4)) !== year) continue;
+      if (e.category === 'employment') {
+        employment.push(e);
+        continue;
+      }
       const v = round2(e.amount);
       add(incomeKz, cat.kz, cat.kzName, v);
       monthly[Number(e.date.slice(5, 7)) - 1].income += v;
@@ -196,6 +211,8 @@ export function yearReport(year: number, invoices: Invoice[], entries: Entry[], 
     income,
     expenses,
     incomeTotal,
+    employmentTotal: round2(employment.reduce((s, e) => s + e.amount, 0)),
+    employment,
     expenseTotal,
     profit: round2(incomeTotal - expenseTotal),
     monthly: monthly.map((m) => ({ income: round2(m.income), expense: round2(m.expense) })),
@@ -217,8 +234,9 @@ export function entriesCsv(year: number, invoices: Invoice[], entries: Entry[]):
   for (const e of entries.slice().sort((a, b) => a.date.localeCompare(b.date))) {
     const cat = categoryById(e.category);
     const d = e.kind === 'income' ? (Number(e.date.slice(0, 4)) === year ? e.amount : 0) : deductible(e, year, false);
+    const art = e.category === 'employment' ? 'Lohn (nicht E1a)' : e.kind === 'income' ? 'Einnahme' : 'Ausgabe';
     if (!d) continue;
-    rows.push([e.date, e.kind === 'income' ? 'Einnahme' : 'Ausgabe', cat.kz, esc(cat.name), esc(e.description), esc(e.party), num(e.amount), num(e.vat || 0), String(e.businessShare ?? 100), num(d), esc(e.receipts.map((r) => r.name).join(', '))].join(';'));
+    rows.push([e.date, art, cat.kz, esc(cat.name), esc(e.description), esc(e.party), num(e.amount), num(e.vat || 0), String(e.businessShare ?? 100), num(d), esc(e.receipts.map((r) => r.name).join(', '))].join(';'));
   }
   return '﻿' + rows.join('\r\n');
 }

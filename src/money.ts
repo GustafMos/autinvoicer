@@ -71,7 +71,7 @@ function blankEntry(kind: EntryKind): Entry {
   };
 }
 
-export function moneyView(ctx: MoneyCtx): HTMLElement {
+export function moneyView(ctx: MoneyCtx, mode: 'expenses' | 'overview'): HTMLElement {
   const { profile, invoices, entries } = ctx;
   const years = Array.from(new Set([new Date().getFullYear(), ...invoices.map((i) => i.year), ...entries.map((e) => Number(e.date.slice(0, 4)))])).sort((a, b) => b - a);
   const vatDeductible = profile.defaultTaxMode === 'vat';
@@ -87,6 +87,37 @@ export function moneyView(ctx: MoneyCtx): HTMLElement {
     .sort((a, b) => b.date.localeCompare(a.date));
 
   const kpi = (label: string, value: string, sub?: string) => h('div', { class: 'kpi' }, h('small', {}, label), h('b', {}, value), sub ? h('small', { class: 'muted' }, sub) : null);
+
+  const entriesTable = h(
+    'div',
+    { class: 'card' },
+    h('div', { class: 'row between' }, h('h2', {}, `Bills & other income ${year}`), select(filter, [['all', 'All'], ['expense', 'Expenses'], ['income', 'Income']], (v) => ((filter = v), rerender()))),
+    yearEntries.length === 0
+      ? h('p', { class: 'muted' }, 'Nothing recorded yet. Add a bill with "+ Expense / bill" and attach a photo of the receipt. Paid invoices are counted as income automatically.')
+      : h(
+          'table',
+          { class: 'list' },
+          h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Date'), h('th', {}, 'What'), h('th', {}, 'Category'), h('th', { class: 'num' }, 'Amount'), h('th', {}, ''))),
+          h(
+            'tbody',
+            {},
+            yearEntries.map((e) => {
+              const cat = categoryById(e.category);
+              const thumb = e.receipts[0];
+              return h(
+                'tr',
+                { class: 'clickable', onClick: () => { editing = JSON.parse(JSON.stringify(e)); rerender(); window.scrollTo(0, 0); } },
+                h('td', { class: 'thumb' }, thumb ? (thumb.type.startsWith('image/') ? h('img', { src: thumb.dataUrl, alt: '' }) : h('span', { class: 'pdf-chip' }, 'PDF')) : e.kind === 'expense' ? h('span', { class: 'no-receipt', title: 'No receipt' }, '—') : null),
+                h('td', {}, formatDate(e.date)),
+                h('td', {}, h('div', {}, e.description || '(no description)'), h('small', { class: 'muted' }, e.party)),
+                h('td', {}, cat.name, h('br', {}), h('small', { class: 'muted' }, `${cat.kz === 'L16' ? 'Lohnzettel, not E1a' : 'KZ ' + cat.kz}${(e.businessShare ?? 100) < 100 ? ` · ${e.businessShare}% business` : ''}`)),
+                h('td', { class: `num ${e.kind}` }, (e.kind === 'expense' ? '−' : '+') + eur(e.amount)),
+                h('td', {}, e.receipts.length > 1 ? h('small', { class: 'muted' }, `${e.receipts.length} files`) : null),
+              );
+            }),
+          ),
+        ),
+  );
 
   const exports = h(
     'div',
@@ -115,15 +146,33 @@ export function moneyView(ctx: MoneyCtx): HTMLElement {
     ),
   );
 
+  const yearSelect = select(String(year), years.map((y) => [String(y), String(y)]), (v) => ((year = Number(v)), rerender()));
+
+  if (mode === 'expenses')
+    return h(
+      'section',
+      {},
+      h('div', { class: 'row between' }, h('h1', {}, 'Expenses & other income'), h('div', { class: 'row' },
+        yearSelect,
+        h('button', { onClick: () => { editing = { ...blankEntry('income'), category: 'employment', description: 'Salary' }; rerender(); } }, '+ Employment pay'),
+        h('button', { onClick: () => { editing = blankEntry('income'); rerender(); } }, '+ Other income'),
+        h('button', { class: 'primary', onClick: () => { editing = blankEntry('expense'); rerender(); } }, '+ Expense / bill'),
+      )),
+      editing ? entryForm(editing, ctx) : null,
+      h(
+        'div',
+        { class: 'kpis three' },
+        kpi(`Expenses ${year}`, eur(r.expenseTotal), 'deductible, incl. depreciation'),
+        kpi('Other business income', eur(entries.filter((e) => e.kind === 'income' && e.category !== 'employment' && Number(e.date.slice(0, 4)) === year).reduce((s, e) => s + e.amount, 0)), 'not from invoices'),
+        kpi('Employment pay', eur(r.employmentTotal), 'separate from the business (Lohnzettel)'),
+      ),
+      entriesTable,
+    );
+
   return h(
     'section',
     {},
-    h('div', { class: 'row between' }, h('h1', {}, 'Income & expenses'), h('div', { class: 'row' },
-      select(String(year), years.map((y) => [String(y), String(y)]), (v) => ((year = Number(v)), rerender())),
-      h('button', { onClick: () => { editing = blankEntry('income'); rerender(); } }, '+ Other income'),
-      h('button', { class: 'primary', onClick: () => { editing = blankEntry('expense'); rerender(); } }, '+ Expense / bill'),
-    )),
-    editing ? entryForm(editing, ctx) : null,
+    h('div', { class: 'row between' }, h('h1', {}, 'Overview & taxes'), h('div', { class: 'row' }, yearSelect)),
     h(
       'div',
       { class: 'kpis' },
@@ -134,6 +183,9 @@ export function moneyView(ctx: MoneyCtx): HTMLElement {
         ? h('div', { class: 'kpi' }, meter(r.incomeTotal, KU_LIMIT, eur, 'Kleinunternehmer limit'))
         : kpi('Invoices paid', String(r.byClient.length ? invoices.filter((i) => i.status === 'paid' && i.year === year).length : 0)),
     ),
+    r.employmentTotal
+      ? h('p', { class: 'muted' }, `Plus ${eur(r.employmentTotal)} employment pay in ${year}, reported by your employer on the Lohnzettel. It is not business income and does not count toward the Kleinunternehmer limit, but it does count for your income tax.`)
+      : null,
     r.warnings.length ? h('details', { class: 'callout warn' }, h('summary', {}, `${r.warnings.length} thing${r.warnings.length === 1 ? '' : 's'} to check`), h('ul', {}, r.warnings.map((w) => h('li', {}, w)))) : null,
     h(
       'div',
@@ -142,36 +194,6 @@ export function moneyView(ctx: MoneyCtx): HTMLElement {
       h('div', { class: 'card' }, h('h2', {}, 'Profit so far'), uptoMonth >= 0 ? cumulativeChart(r.monthly, eur, uptoMonth) : h('p', { class: 'muted' }, 'This year has not started yet.')),
       h('div', { class: 'card' }, h('h2', {}, 'Where the money goes'), hbarChart(r.byCategory.map((c) => ({ label: c.category.name, sub: `KZ ${c.category.kz}`, value: c.amount })), eur, SERIES.expense)),
       h('div', { class: 'card' }, h('h2', {}, 'Income by client'), hbarChart(r.byClient.slice(0, 8).map((c) => ({ label: c.name, value: c.amount })), eur, SERIES.income)),
-    ),
-    h(
-      'div',
-      { class: 'card' },
-      h('div', { class: 'row between' }, h('h2', {}, `Bills & other income ${year}`), select(filter, [['all', 'All'], ['expense', 'Expenses'], ['income', 'Other income']], (v) => ((filter = v), rerender()))),
-      yearEntries.length === 0
-        ? h('p', { class: 'muted' }, 'Nothing recorded yet. Add a bill with "+ Expense / bill" and attach a photo of the receipt. Paid invoices are counted as income automatically.')
-        : h(
-            'table',
-            { class: 'list' },
-            h('thead', {}, h('tr', {}, h('th', {}, ''), h('th', {}, 'Date'), h('th', {}, 'What'), h('th', {}, 'Category'), h('th', { class: 'num' }, 'Amount'), h('th', {}, ''))),
-            h(
-              'tbody',
-              {},
-              yearEntries.map((e) => {
-                const cat = categoryById(e.category);
-                const thumb = e.receipts[0];
-                return h(
-                  'tr',
-                  { class: 'clickable', onClick: () => { editing = JSON.parse(JSON.stringify(e)); rerender(); window.scrollTo(0, 0); } },
-                  h('td', { class: 'thumb' }, thumb ? (thumb.type.startsWith('image/') ? h('img', { src: thumb.dataUrl, alt: '' }) : h('span', { class: 'pdf-chip' }, 'PDF')) : h('span', { class: 'no-receipt', title: 'No receipt' }, '—')),
-                  h('td', {}, formatDate(e.date)),
-                  h('td', {}, h('div', {}, e.description || '(no description)'), h('small', { class: 'muted' }, e.party)),
-                  h('td', {}, cat.name, h('br', {}), h('small', { class: 'muted' }, `KZ ${cat.kz}${(e.businessShare ?? 100) < 100 ? ` · ${e.businessShare}% business` : ''}`)),
-                  h('td', { class: `num ${e.kind}` }, (e.kind === 'expense' ? '−' : '+') + eur(e.amount)),
-                  h('td', {}, e.receipts.length > 1 ? h('small', { class: 'muted' }, `${e.receipts.length} files`) : null),
-                );
-              }),
-            ),
-          ),
     ),
     exports,
   );

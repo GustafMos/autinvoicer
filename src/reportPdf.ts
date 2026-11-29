@@ -95,6 +95,24 @@ export async function renderYearReport(r: YearReport, profile: Profile, invoices
   t(eur(r.profit), R, 13, { right: true });
   y += 30;
 
+  if (r.employment.length) {
+    section('Nichtselbständige Einkünfte (nur zur Info)');
+    t('Lohn aus Dienstverhältnissen meldet der Arbeitgeber am Lohnzettel (L16). Nicht Teil der E1a und des Gewinns oben.', L, 9, { color: grey });
+    y += 14;
+    for (const e of r.employment) {
+      need(14);
+      t(formatDate(e.date), L, 9);
+      t(clip(`${e.party} – ${e.description}`, 9, R - L - 160), L + 62, 9);
+      t(eur(e.amount), R, 9, { right: true });
+      y += 13;
+    }
+    rule();
+    y += 5;
+    t('Summe erfasst', L + 62, 9);
+    t(eur(r.employmentTotal), R, 9, { right: true });
+    y += 24;
+  }
+
   if (r.warnings.length) {
     section('Zu prüfen');
     for (const w of r.warnings) {
@@ -123,7 +141,7 @@ export async function renderYearReport(r: YearReport, profile: Profile, invoices
     t(eur(i.eur), R, 9, { right: true });
     y += 13;
   }
-  for (const e of entries.filter((e) => e.kind === 'income' && Number(e.date.slice(0, 4)) === r.year)) {
+  for (const e of entries.filter((e) => e.kind === 'income' && e.category !== 'employment' && Number(e.date.slice(0, 4)) === r.year)) {
     need(14);
     t(formatDate(e.date), L, 9);
     t(`KZ ${categoryById(e.category).kz}`, L + 62, 9);
