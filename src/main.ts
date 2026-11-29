@@ -358,7 +358,21 @@ function invoiceEditor(id: string): HTMLElement {
           refresh();
         }, { type: 'date' }),
       ),
-      field('Due date', dueInput),
+      field(
+        'Due date',
+        h(
+          'div',
+          { class: 'stack' },
+          dueInput,
+          h(
+            'div',
+            { class: 'row quick' },
+            ...[8, 16].map((d) =>
+              h('button', { type: 'button', onClick: () => { inv.dueDate = addDays(inv.issueDate, d); dueInput.value = inv.dueDate; refresh(); } }, `+${d} days`),
+            ),
+          ),
+        ),
+      ),
     ),
     h(
       'div',

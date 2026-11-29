@@ -137,3 +137,4 @@ details.callout ul { margin: 8px 0 0; padding-left: 18px; }
   .kpis, .chart-grid, .entry-grid { grid-template-columns: 1fr; }
 }
 .row > select { width: auto; }
+.row.quick button { padding: 3px 10px; font-size: 13px; }
