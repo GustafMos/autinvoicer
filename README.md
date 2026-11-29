@@ -32,6 +32,24 @@ Each browser and each address (the website vs. a file on disk) keeps its own wor
 - **Income & expenses** with receipt photos, E1a categories and a year-end summary (see below)
 - **Dark mode**, backup and import
 
+## Use it with AI agents (MCP)
+
+autinvoicer comes with an [MCP](https://modelcontextprotocol.io) server, so an agent like Claude can work with your save folder: read clients, invoices and expenses, **create invoice drafts**, add expenses with receipt photos or PDFs, mark invoices paid and summarise a year. Point it at a folder of bills and say "add these as expenses".
+
+- Agents only create **drafts**. You check them in the app and press **Issue & save PDF**, which gives the final number and PDF.
+- It works on the same `autinvoicer-data.json` in your save folder. The open app picks up the changes within a few seconds. Before the first change each day, a copy is kept in `backups/agent/`.
+- Everything stays on your computer.
+
+**Claude Desktop:** download [autinvoicer.mcpb](https://gustafmos.github.io/autinvoicer/autinvoicer.mcpb), double-click it (or Settings → Extensions → Install extension) and choose your save folder.
+
+**Other agents (Claude Code, Cursor, …):** download [autinvoicer-mcp.mjs](https://gustafmos.github.io/autinvoicer/autinvoicer-mcp.mjs) (needs Node 18+) and add it as a stdio server:
+
+```json
+{ "mcpServers": { "autinvoicer": { "command": "node", "args": ["/path/to/autinvoicer-mcp.mjs", "/path/to/your/save folder"] } } }
+```
+
+Tools: `get_overview`, `list_clients`, `add_client`, `list_invoices`, `create_invoice_draft`, `mark_invoice_paid`, `list_entries`, `add_entry`, `year_summary`.
+
 ## Development
 
 ```
@@ -39,6 +57,7 @@ npm install
 npm run dev      # local dev server
 npm test         # unit tests + sample PDF render
 npm run build    # single self-contained file in dist/index.html
+npm run build:mcp  # MCP server (dist-mcp/autinvoicer-mcp.mjs) and Claude Desktop extension (.mcpb)
 ```
 
 TypeScript + Vite, PDFs with [pdf-lib](https://pdf-lib.js.org), QR codes with [qrcode](https://github.com/soldair/node-qrcode), no framework. Default font: Nunito Sans (SIL Open Font License, see `src/fonts`).

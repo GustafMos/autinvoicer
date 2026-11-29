@@ -204,13 +204,51 @@ export async function saveFileToFolder(path: string[], fileName: string, data: B
  * Writes everything to autinvoicer-data.json in the save folder, plus one dated copy per day
  * in backups/ (so a mistake can always be undone by importing yesterday's file).
  */
+// ---------- Changes made by others (AI agents via the MCP server, another browser) ----------
+
+let merging = false;
+/** If the save file changed since this app last wrote it, merge it in. Returns true if anything was merged. */
+export async function mergeExternalChanges(): Promise<boolean> {
+  if (merging) return false;
+  const dir = await folder();
+  if (!dir) return false;
+  let file: File;
+  try {
+    file = await (await dir.getFileHandle(DATA_FILE)).getFile();
+  } catch {
+    return false;
+  }
+  const known = await kvGet<number>('fileMtime');
+  if (known === file.lastModified) return false;
+  merging = true;
+  try {
+    const data = JSON.parse(await file.text());
+    if (data?.app !== 'autinvoicer') return false;
+    if (known === undefined) {
+      // First check after updating the app: nothing to compare against, just remember it.
+      await kvSet('fileMtime', file.lastModified);
+      return false;
+    }
+    await importBackup(data, { replaceProfile: false });
+    await kvSet('fileMtime', file.lastModified);
+    return true;
+  } catch {
+    return false;
+  } finally {
+    merging = false;
+  }
+}
+
 export async function saveNow(): Promise<boolean> {
   const dir = await folder();
   if (!dir) return false;
   setStatus({ state: 'saving' });
   try {
+    // Never overwrite what an agent added in the meantime.
+    await mergeExternalChanges();
     const json = JSON.stringify(await exportBackup(), null, 1);
     await writeFile(dir, DATA_FILE, json);
+    await kvSet('fileMtime', (await (await dir.getFileHandle(DATA_FILE)).getFile()).lastModified);
     const day = new Date().toISOString().slice(0, 10);
     const backups = await dir.getDirectoryHandle('backups', { create: true });
     await writeFile(backups, `autinvoicer-data-${day}.json`, json);

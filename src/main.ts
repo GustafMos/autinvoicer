@@ -23,7 +23,7 @@ import {
 } from './model';
 import { checkInvoice } from './checks';
 import type { Entry } from './ledger';
-import { moneyView } from './money';
+import { isEditingEntry, moneyView } from './money';
 import { renderInvoicePdf } from './pdf';
 import * as store from './store';
 import { DISCLAIMER, openWizard } from './wizard';
@@ -892,6 +892,19 @@ function settingsView(): HTMLElement {
     h(
       'div',
       { class: 'card form' },
+      h('h2', {}, 'Use with AI agents'),
+      h('p', {}, 'Let Claude or another agent create invoice drafts, add expenses from a folder of bills (with the receipts) and answer questions about your numbers. It works on your save folder, on your computer. Drafts still need your OK: you issue them here.'),
+      h(
+        'div',
+        { class: 'row' },
+        h('a', { class: 'button primary', href: 'https://gustafmos.github.io/autinvoicer/autinvoicer.mcpb', download: '' }, 'Download for Claude Desktop (.mcpb)'),
+        h('a', { class: 'button', href: 'https://github.com/GustafMos/autinvoicer#use-it-with-ai-agents-mcp', target: '_blank', rel: 'noopener' }, 'Other agents: setup'),
+      ),
+      h('small', { class: 'hint' }, 'Open the downloaded file, then choose the same save folder as above. Changes made by an agent show up here within a few seconds.'),
+    ),
+    h(
+      'div',
+      { class: 'card form' },
       h('h2', {}, 'Save file'),
       h('p', {}, 'Pick a save folder, ideally the folder next to autinvoicer.html. Every change is then saved automatically to these files in it:'),
       h(
@@ -979,6 +992,19 @@ async function boot() {
     document.body.appendChild(dlg);
   }
   render();
+  // Pick up invoices drafts and expenses an AI agent added to the save folder.
+  const checkExternal = async () => {
+    if (document.visibilityState !== 'visible') return;
+    if (await store.mergeExternalChanges()) {
+      await reload();
+      const busy = view.name === 'invoice' || view.name === 'settings' || (view.name === 'clients' && view.id) || isEditingEntry();
+      if (!busy) render();
+      toast('Loaded new changes from the save folder');
+    }
+  };
+  window.addEventListener('focus', () => void checkExternal());
+  setInterval(() => void checkExternal(), 5000);
+  void checkExternal();
 }
 
 boot().catch((e) => {
