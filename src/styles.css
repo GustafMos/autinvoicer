@@ -198,3 +198,15 @@ ul.files code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
 .choice.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .logo-preview.big { width: 120px; height: 120px; }
 @media (max-width: 520px) { .choices { grid-template-columns: 1fr; } }
+
+/* Suggestions, quick picks, recurring */
+.suggest-wrap { position: relative; }
+.suggest { position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--card); border: 1px solid var(--line-strong); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.15); overflow: hidden; }
+.suggest button { display: block; width: 100%; text-align: left; border: 0; border-radius: 0; padding: 8px 12px; background: transparent; }
+.suggest button:hover { background: var(--input-bg); }
+.quick-picks { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+.card.due { border-color: var(--accent); }
+.card.due h2 { margin: 0; }
+.due-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.due-row:first-of-type { border-top: 0; }
+.repeat-tag { color: var(--muted); }

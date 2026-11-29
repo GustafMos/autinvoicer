@@ -25,8 +25,14 @@ export interface Entry {
   usefulLifeYears?: number; // assets over the GWG limit are depreciated
   receipts: Receipt[];
   note?: string;
+  /** Recurring bill or income: the app suggests the next one when it is due. */
+  repeat?: Repeat;
+  /** Latest occurrence the user chose to skip (ISO date), so it is not suggested again. */
+  repeatSkippedUntil?: string;
   createdAt: string;
 }
+
+export type Repeat = 'monthly' | 'quarterly' | 'yearly';
 
 export interface Category {
   id: string;
