@@ -3,7 +3,7 @@
 
 import { zipSync, strToU8 } from 'fflate';
 import { Invoice, Profile, formatAmount, formatDate, todayIso, uid } from './model';
-import { CATEGORIES, Entry, EntryKind, GWG_LIMIT, Receipt, categoryById, entriesCsv, yearReport } from './ledger';
+import { CATEGORIES, Entry, EntryKind, GWG_LIMIT, WORKPLACE, workplaceAmount, workplaceThreshold, Receipt, categoryById, entriesCsv, yearReport } from './ledger';
 import { cumulativeChart, hbarChart, meter, monthlyChart, SERIES } from './charts';
 import { renderYearReport } from './reportPdf';
 import { REPEAT_LABELS, applySuggestion, dueRecurring, matchSuggestions, suggestions } from './recurring';
@@ -94,7 +94,8 @@ export function moneyView(ctx: MoneyCtx, mode: 'expenses' | 'overview'): HTMLEle
   const { profile, invoices, entries } = ctx;
   const years = Array.from(new Set([new Date().getFullYear(), ...invoices.map((i) => i.year), ...entries.map((e) => Number(e.date.slice(0, 4)))])).sort((a, b) => b - a);
   const vatDeductible = profile.defaultTaxMode === 'vat';
-  const r = yearReport(year, invoices, entries, vatDeductible);
+  const wp = profile.workplace?.[String(year)];
+  const r = yearReport(year, invoices, entries, vatDeductible, wp);
   const now = new Date();
   const lastWithData = r.monthly.reduce((last, mo, i) => (mo.income || mo.expense ? i : last), -1);
   const uptoMonth = year < now.getFullYear() ? 11 : year > now.getFullYear() ? lastWithData : Math.max(now.getMonth(), lastWithData);
@@ -153,9 +154,9 @@ export function moneyView(ctx: MoneyCtx, mode: 'expenses' | 'overview'): HTMLEle
         if (!saved) store.download(name, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
         toast(saved ? `Saved ${name} to your data folder` : `Downloaded ${name}`);
       } }, 'Summary PDF'),
-      h('button', { onClick: () => store.download(`buchungen_${year}.csv`, new Blob([entriesCsv(year, invoices, entries)], { type: 'text/csv;charset=utf-8' })) }, 'CSV for Excel / Steuerberater'),
+      h('button', { onClick: () => store.download(`buchungen_${year}.csv`, new Blob([entriesCsv(year, invoices, entries, wp)], { type: 'text/csv;charset=utf-8' })) }, 'CSV for Excel / Steuerberater'),
       h('button', { onClick: () => {
-        const files: Record<string, Uint8Array> = { [`buchungen_${year}.csv`]: strToU8(entriesCsv(year, invoices, entries)) };
+        const files: Record<string, Uint8Array> = { [`buchungen_${year}.csv`]: strToU8(entriesCsv(year, invoices, entries, wp)) };
         let n = 0;
         for (const e of entries.filter((x) => Number(x.date.slice(0, 4)) === year))
           e.receipts.forEach((rc, i) => ((files[`belege/${receiptFileName(e, rc, i)}`] = dataUrlToBytes(rc.dataUrl)), n++));
@@ -205,6 +206,7 @@ export function moneyView(ctx: MoneyCtx, mode: 'expenses' | 'overview'): HTMLEle
         : kpi('Invoices paid', String(r.byClient.length ? invoices.filter((i) => i.status === 'paid' && i.year === year).length : 0)),
     ),
     allMoneyIn(r, year),
+    workplaceCard(ctx, year, r.employmentTotal),
     r.warnings.length ? h('details', { class: 'callout warn' }, h('summary', {}, `${r.warnings.length} thing${r.warnings.length === 1 ? '' : 's'} to check`), h('ul', {}, r.warnings.map((w) => h('li', {}, w)))) : null,
     h(
       'div',
@@ -388,6 +390,45 @@ function dueBox(ctx: MoneyCtx): HTMLElement | null {
         h('button', { onClick: async () => { await store.saveEntry({ ...d.latest, repeatSkippedUntil: d.dates[d.dates.length - 1] }); await ctx.refresh(); } }, 'Skip'),
         h('button', { onClick: async () => { await store.saveEntry({ ...d.latest, repeat: undefined }); toast('Stopped repeating'); await ctx.refresh(); } }, 'Stop'),
       ),
+    ),
+  );
+}
+
+/** Arbeitsplatzpauschale: a yearly lump sum you tick, not a bill. */
+function workplaceCard(ctx: MoneyCtx, year: number, employment: number): HTMLElement {
+  const p = ctx.profile;
+  const cur = p.workplace?.[String(year)];
+  const limit = workplaceThreshold(year);
+  const save = async (v: typeof cur) => {
+    const all = { ...(p.workplace ?? {}) };
+    if (v) all[String(year)] = v;
+    else delete all[String(year)];
+    p.workplace = all;
+    await store.saveProfile(p);
+    await ctx.refresh();
+  };
+  const opt = (kind: 'large' | 'small' | null, label: string, sub: string) =>
+    h('button', { class: `choice ${(cur?.kind ?? null) === kind ? 'active' : ''}`, onClick: () => save(kind ? { kind, months: cur?.months ?? 12 } : undefined) }, h('b', {}, label), h('small', {}, sub));
+  const suggest = employment > limit ? 'small' : 'large';
+  return h(
+    'div',
+    { class: 'card workplace' },
+    h('div', { class: 'row between' }, h('h2', {}, `Home office lump sum ${year}`), cur ? h('b', {}, `− ${eur(workplaceAmount(cur))} (KZ ${WORKPLACE[cur.kind].kz})`) : null),
+    h('p', { class: 'muted' }, 'Arbeitsplatzpauschale: if you have no other workspace outside your home for this work, you can deduct a fixed amount instead of real home office costs. It lowers your profit in the tax summary, PDF and CSV.'),
+    h(
+      'div',
+      { class: 'choices three' },
+      opt(null, 'Not claimed', ''),
+      opt('large', 'Large: 1,200 € a year', `Your other active income (e.g. a job) is ${eur(limit)} or less in ${year}`),
+      opt('small', 'Small: 300 € a year', `Your other active income is above ${eur(limit)}. Ergonomic furniture up to 300 € can be added on top.`),
+    ),
+    h(
+      'div',
+      { class: 'row' },
+      cur
+        ? h('label', { class: 'row' }, 'Months with the business in ' + year + ':', h('input', { type: 'number', min: 1, max: 12, class: 'short', value: String(cur.months), onChange: (e: Event) => { const m = Math.max(1, Math.min(12, Number((e.target as HTMLInputElement).value) || 12)); if (m !== cur.months) void save({ ...cur, months: m }); } }))
+        : null,
+      h('small', { class: 'muted' }, `Employment pay recorded for ${year}: ${eur(employment)}, so the ${suggest} one likely fits. Each started month counts as one twelfth. Not sure? Ask your Steuerberater.`),
     ),
   );
 }
