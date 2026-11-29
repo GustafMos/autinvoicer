@@ -20,6 +20,8 @@ import {
   uid,
 } from './model';
 import { checkInvoice } from './checks';
+import type { Entry } from './ledger';
+import { moneyView } from './money';
 import { renderInvoicePdf } from './pdf';
 import * as store from './store';
 import { blobToDataUrl, checkbox, field, h, input, readFileAsDataUrl, select, textarea, toast } from './ui';
@@ -37,7 +39,8 @@ const TAX_MODES: [TaxMode, string][] = [
 let profile: Profile;
 let clients: Client[] = [];
 let invoices: Invoice[] = [];
-let view: { name: 'invoices' } | { name: 'invoice'; id: string } | { name: 'clients'; id?: string } | { name: 'settings' } = { name: 'invoices' };
+let entries: Entry[] = [];
+let view: { name: 'invoices' } | { name: 'invoice'; id: string } | { name: 'clients'; id?: string } | { name: 'money' } | { name: 'settings' } = { name: 'invoices' };
 let yearFilter = new Date().getFullYear();
 
 const app = document.getElementById('app')!;
@@ -46,6 +49,7 @@ async function reload() {
   profile = await store.loadProfile();
   clients = (await store.listClients()).sort((a, b) => a.name.localeCompare(b.name));
   invoices = (await store.listInvoices()).sort((a, b) => b.year - a.year || b.seq - a.seq);
+  entries = await store.listEntries();
 }
 
 function go(v: typeof view) {
@@ -63,7 +67,7 @@ function render() {
       'header',
       { class: 'topbar' },
       h('div', { class: 'brand' }, 'autinvoicer'),
-      h('nav', {}, tab('invoices', 'Invoices', { name: 'invoices' }), tab('clients', 'Clients', { name: 'clients' }), tab('settings', 'Settings', { name: 'settings' })),
+      h('nav', {}, tab('invoices', 'Invoices', { name: 'invoices' }), tab('clients', 'Clients', { name: 'clients' }), tab('money', 'Income & expenses', { name: 'money' }), tab('settings', 'Settings', { name: 'settings' })),
       h('button', { class: 'primary', onClick: newInvoice }, '+ New invoice'),
     ),
   );
@@ -72,6 +76,7 @@ function render() {
   if (view.name === 'invoices') main.append(invoicesView());
   else if (view.name === 'invoice') main.append(invoiceEditor(view.id));
   else if (view.name === 'clients') main.append(clientsView(view.id));
+  else if (view.name === 'money') main.append(moneyView({ profile, invoices, entries, refresh: async () => { await reload(); render(); } }));
   else main.append(settingsView());
   app.append(h('footer', { class: 'disclaimer' }, DISCLAIMER));
 }
@@ -141,7 +146,11 @@ function invoicesView(): HTMLElement {
                   { class: 'actions', onClick: (e: Event) => e.stopPropagation() },
                   h('button', { onClick: () => exportPdf(inv, false) }, 'PDF'),
                   inv.status === 'issued'
-                    ? h('button', { onClick: async () => { inv.status = 'paid'; inv.paidAt = todayIso(); await store.saveInvoice(inv); await persistBackup(); render(); } }, 'Mark paid')
+                    ? h('button', { onClick: async () => {
+                        const d = prompt('Paid on (YYYY-MM-DD):', todayIso());
+                        if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return;
+                        inv.status = 'paid'; inv.paidAt = d; await store.saveInvoice(inv); await persistBackup(); render();
+                      } }, 'Mark paid')
                     : null,
                   h('button', { onClick: () => duplicate(inv) }, 'Duplicate'),
                 ),
@@ -419,6 +428,14 @@ function invoiceEditor(id: string): HTMLElement {
     {},
     h('h1', {}, inv.status === 'draft' && !stored ? 'New invoice' : `Invoice ${inv.number}`, ' ', statusBadge(inv.status)),
     locked ? lockNotice : null,
+    inv.status !== 'draft'
+      ? h('div', { class: 'row paid-row' }, h('span', { class: 'field-label' }, 'Paid on'), input(inv.paidAt ?? '', async (v) => {
+          inv.paidAt = v || undefined;
+          if (v && inv.status === 'issued') inv.status = 'paid';
+          if (!v && inv.status === 'paid') inv.status = 'issued';
+          if (stored) { await store.saveInvoice(inv); await reload(); await persistBackup(); }
+        }, { type: 'date', class: 'short' }), h('small', { class: 'muted' }, 'Counts as income on this date in Income & expenses'))
+      : null,
     h('div', { class: 'editor' }, h('div', {}, form, actions), h('div', { class: 'preview-wrap' }, preview)),
   );
 }
@@ -704,7 +721,7 @@ function settingsView(): HTMLElement {
                   const r = await store.importBackup(data, { replaceProfile: replace });
                   await reload();
                   await persistBackup();
-                  toast(`Imported ${r.clients} clients and ${r.invoices} invoices`);
+                  toast(`Imported ${r.clients} clients, ${r.invoices} invoices${r.entries ? `, ${r.entries} bills/income` : ''}`);
                   go({ name: 'invoices' });
                 } catch (e: any) {
                   toast('Import failed: ' + e.message, 'error');

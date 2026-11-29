@@ -2,16 +2,17 @@
 // (File System Access API, Edge/Chrome) where PDFs and a JSON backup are written.
 
 import { Client, Invoice, Profile, defaultProfile } from './model';
+import type { Entry } from './ledger';
 
 const DB_NAME = 'autinvoicer';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function open(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     const req = indexedDB.open(DB_NAME, DB_VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const s of ['kv', 'clients', 'invoices']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, s === 'kv' ? undefined : { keyPath: 'id' });
+      for (const s of ['kv', 'clients', 'invoices', 'entries']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s, s === 'kv' ? undefined : { keyPath: 'id' });
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);
@@ -52,6 +53,10 @@ export const listInvoices = () => tx<Invoice[]>('invoices', 'readonly', (s) => s
 export const saveInvoice = (i: Invoice) => tx('invoices', 'readwrite', (s) => void s.put(i));
 export const deleteInvoice = (id: string) => tx('invoices', 'readwrite', (s) => void s.delete(id));
 
+export const listEntries = () => tx<Entry[]>('entries', 'readonly', (s) => s.getAll() as IDBRequest<Entry[]>);
+export const saveEntry = (e: Entry) => tx('entries', 'readwrite', (s) => void s.put(e));
+export const deleteEntry = (id: string) => tx('entries', 'readwrite', (s) => void s.delete(id));
+
 // ---------- Backup ----------
 
 export interface Backup {
@@ -61,6 +66,7 @@ export interface Backup {
   profile: Profile;
   clients: Client[];
   invoices: Invoice[];
+  entries?: Entry[];
 }
 
 export async function exportBackup(): Promise<Backup> {
@@ -71,16 +77,18 @@ export async function exportBackup(): Promise<Backup> {
     profile: await loadProfile(),
     clients: await listClients(),
     invoices: await listInvoices(),
+    entries: await listEntries(),
   };
 }
 
 /** Merges a backup into local data. Existing records with the same id are replaced. */
-export async function importBackup(b: Backup, opts: { replaceProfile: boolean }): Promise<{ clients: number; invoices: number }> {
+export async function importBackup(b: Backup, opts: { replaceProfile: boolean }): Promise<{ clients: number; invoices: number; entries: number }> {
   if (b.app !== 'autinvoicer') throw new Error('This file is not an autinvoicer backup.');
   if (opts.replaceProfile && b.profile) await saveProfile({ ...defaultProfile(), ...b.profile });
   for (const c of b.clients ?? []) await saveClient(c);
   for (const i of b.invoices ?? []) await saveInvoice(i);
-  return { clients: b.clients?.length ?? 0, invoices: b.invoices?.length ?? 0 };
+  for (const e of b.entries ?? []) await saveEntry(e);
+  return { clients: b.clients?.length ?? 0, invoices: b.invoices?.length ?? 0, entries: b.entries?.length ?? 0 };
 }
 
 // ---------- Data folder (File System Access API) ----------
@@ -128,6 +136,15 @@ export async function savePdfToFolder(fileName: string, bytes: Uint8Array, year:
   if (!dir) return false;
   const sub = await dir.getDirectoryHandle(String(year), { create: true });
   await writeFile(sub, fileName, new Blob([bytes as BlobPart], { type: 'application/pdf' }));
+  return true;
+}
+
+/** Writes a file into a sub folder of the data folder (e.g. receipts/2026). */
+export async function saveFileToFolder(path: string[], fileName: string, data: Blob | string): Promise<boolean> {
+  let dir: FileSystemDirectoryHandle | undefined = await folder();
+  if (!dir) return false;
+  for (const p of path) dir = await dir.getDirectoryHandle(p, { create: true });
+  await writeFile(dir, fileName, data);
   return true;
 }
 

@@ -16,7 +16,7 @@ Data lives in the browser's storage for that file. Keep the data folder or downl
 
 ## Status
 
-v0.1: invoices, clients, settings, PDF export, payment QR code, checks, backup and import.
+v0.2: invoices, clients, settings, PDF export, payment QR code, checks, backup and import, income & expenses with year-end export.
 
 ## Planned features (v1)
 
@@ -54,9 +54,15 @@ npm run build    # single self-contained file in dist/index.html
 
 TypeScript + Vite, PDFs with [pdf-lib](https://pdf-lib.js.org), QR codes with [qrcode](https://github.com/soldair/node-qrcode), no framework. Default font: Nunito Sans (SIL Open Font License, see `src/fonts`).
 
-## Roadmap
+## Income & expenses
 
-- Income & expenses: bill photos, categories, year-end Einnahmen-Ausgaben-Rechnung summary for the tax return, stats
+- Record bills and other income with photos or PDFs of the receipts (photos are shrunk to keep data small)
+- Categories mapped to the Kennzahlen of the E1a form, business-use percentage, depreciation (AfA, half-year rule) for equipment over 1,000 €
+- Paid invoices count as income automatically on the day they were paid (cash basis)
+- Stats: income vs expenses per month, profit so far, spending by category, income by client, Kleinunternehmer limit
+- Year-end export: summary PDF (Einnahmen-Ausgaben-Rechnung), semicolon CSV for Excel or your Steuerberater, all receipts as ZIP
+
+The Kennzahlen mapping is a starting point, not tax advice: check it against the current year's E1a form.
 
 ## License
 
