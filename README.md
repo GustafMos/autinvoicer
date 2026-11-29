@@ -57,7 +57,7 @@ The Kennzahlen mapping is a starting point, not tax advice: check it against the
 
 ## Support
 
-autinvoicer is free. If it saves you time, you can support it on [Ko-fi](https://ko-fi.com/ripscorpy).
+autinvoicer is free. If it saves you time, you can support it on [GitHub Sponsors](https://github.com/sponsors/GustafMos) or [Ko-fi](https://ko-fi.com/ripscorpy).
 
 ## License
 
