@@ -68,7 +68,7 @@ export const CATEGORIES: Category[] = [
   { id: 'freelancers', kind: 'expense', name: 'Freelancers & subcontractors', kz: '9110', kzName: 'Fremdpersonal und Fremdleistungen' },
   { id: 'equipment', kind: 'expense', name: 'Equipment up to 1,000 € (GWG)', kz: '9130', kzName: 'Abschreibungen (inkl. GWG)', hint: 'Camera parts, lenses, computer, etc. up to 1,000 € net' },
   { id: 'asset', kind: 'expense', name: 'Equipment over 1,000 € (depreciated)', kz: '9130', kzName: 'Abschreibungen auf das Anlagevermögen', hint: 'Spread over its useful life (AfA)' },
-  { id: 'repairs', kind: 'expense', name: 'Repairs & maintenance', kz: '9150', kzName: 'Instandhaltungen' },
+  { id: 'repairs', kind: 'expense', name: 'Repairs & maintenance (equipment)', kz: '9230', kzName: 'Übrige Aufwendungen', hint: 'KZ 9150 is only for repairs to buildings, so equipment repairs go here' },
   { id: 'travel', kind: 'expense', name: 'Travel, transport & per diems', kz: '9160', kzName: 'Reise- und Fahrtspesen inkl. Kilometergeld' },
   { id: 'car', kind: 'expense', name: 'Car costs (actual)', kz: '9170', kzName: 'Tatsächliche Kfz-Kosten' },
   { id: 'rent', kind: 'expense', name: 'Rent, studio, equipment rental', kz: '9180', kzName: 'Miet- und Pachtaufwand, Leasing' },
@@ -81,6 +81,9 @@ export const CATEGORIES: Category[] = [
   { id: 'office', kind: 'expense', name: 'Office supplies', kz: '9230', kzName: 'Übrige Aufwendungen' },
   { id: 'training', kind: 'expense', name: 'Training, books, courses', kz: '9230', kzName: 'Übrige Aufwendungen' },
   { id: 'bank', kind: 'expense', name: 'Bank & payment fees', kz: '9230', kzName: 'Übrige Aufwendungen' },
+  { id: 'advice', kind: 'expense', name: 'Tax advisor, legal & consulting (Steuerberater)', kz: '9230', kzName: 'Übrige Aufwendungen (Rechts- und Beratungsaufwand)', hint: 'Steuerberater, accountant, lawyer, business consulting. The E1a has no own line for these.' },
+  { id: 'insurance', kind: 'expense', name: 'Business insurance', kz: '9230', kzName: 'Übrige Aufwendungen', hint: 'Equipment or liability insurance. SVS contributions have their own category.' },
+  { id: 'memberships', kind: 'expense', name: 'Memberships, chamber & official fees', kz: '9230', kzName: 'Übrige Aufwendungen', hint: 'WKO, professional associations, Gebühren' },
   { id: 'other', kind: 'expense', name: 'Other expenses', kz: '9230', kzName: 'Übrige Aufwendungen' },
 ];
 
