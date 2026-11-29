@@ -28,6 +28,12 @@ export interface Labels {
   nonEuNote: string;
 }
 
+export interface WorkplaceLumpSum {
+  kind: 'large' | 'small';
+  /** Months the business ran that year (each started month counts), 1-12. */
+  months: number;
+}
+
 export interface Profile {
   name: string;
   addressLines: string[]; // street, "1010 Wien, AT"
@@ -51,6 +57,8 @@ export interface Profile {
   fontName?: string;
   /** Numbering continues after this when switching to the app mid-year (e.g. last paper invoice 2026-014). */
   startAfter?: { year: number; seq: number };
+  /** Arbeitsplatzpauschale per year ("2026": { kind, months }). */
+  workplace?: Record<string, WorkplaceLumpSum>;
 }
 
 export interface Client {

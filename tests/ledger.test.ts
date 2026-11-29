@@ -68,3 +68,14 @@ describe('money outside the business', () => {
     expect(csv).toContain('Lohn (nicht E1a)');
   });
 });
+
+import { yearReport as yr2, entriesCsv as csv2 } from '../src/ledger';
+describe('Arbeitsplatzpauschale', () => {
+  it('adds the lump sum per started month and lowers profit', () => {
+    const big = yr2(2026, [], [], false, { kind: 'large', months: 12 });
+    expect(big.expenses).toEqual([{ kz: '9217', kzName: 'Großes Arbeitsplatzpauschale', amount: 1200 }]);
+    expect(big.profit).toBe(-1200);
+    expect(yr2(2026, [], [], false, { kind: 'small', months: 6 }).expenseTotal).toBe(150);
+    expect(csv2(2026, [], [], { kind: 'large', months: 3 })).toContain('9217');
+  });
+});

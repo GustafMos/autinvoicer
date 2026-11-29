@@ -183,7 +183,7 @@ export async function renderInvoicePdf(inv: Invoice, profile: Profile): Promise<
 
   // Totals block needs ~ 200pt (incl. QR); start a new page if it does not fit.
   const showQr = inv.qr && profile.qrEnabled && cur === 'EUR' && !!profile.iban && t.total > 0;
-  const blockHeight = 44.8 + 22.4 * 2 + 21.8 + (showQr ? 20 + 150 : 90);
+  const blockHeight = 44.8 + 22.4 * 2 + 21.8 + (showQr ? 40 + 150 : 90);
   if (y + blockHeight > footerTop - 10) {
     c = { page: doc.addPage([W, H]), font, italic, height: H };
     footerTop = drawFooter(c);
@@ -215,7 +215,7 @@ export async function renderInvoicePdf(inv: Invoice, profile: Profile): Promise<
   const dueTop = y;
 
   if (showQr) {
-    const qrTop = dueTop + 20.1;
+    const qrTop = dueTop + 32;
     text(c, safe(italic, lab.payWithQr), labelX, qrTop, 9, { font: italic, color: accent });
     const payload = epcPayload({
       name: profile.name,
@@ -227,11 +227,11 @@ export async function renderInvoicePdf(inv: Invoice, profile: Profile): Promise<
     const qrUrl = await QRCode.toDataURL(payload, { errorCorrectionLevel: 'M', margin: 0, width: 600 });
     const png = await doc.embedPng(dataUrlToBytes(qrUrl));
     const size = 135;
-    c.page.drawImage(png, { x: labelX, y: H - (qrTop + 16) - size, width: size, height: size });
+    c.page.drawImage(png, { x: labelX, y: H - (qrTop + 24) - size, width: size, height: size });
   }
 
   const note = inv.taxMode === 'small_business' ? lab.smallBusinessNote : inv.taxMode === 'reverse_charge' ? lab.reverseChargeNote : inv.taxMode === 'non_eu' ? lab.nonEuNote : '';
-  const noteWidth = (showQr ? labelX - 20 : R) - L;
+  const noteWidth = (showQr ? labelX - 40 : R) - L;
   let noteBottom = dueTop;
   if (note.trim()) {
     const lines = wrap(font, T(note), 9, noteWidth);

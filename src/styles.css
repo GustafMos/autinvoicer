@@ -210,3 +210,6 @@ ul.files code { background: var(--soft); padding: 1px 5px; border-radius: 4px; }
 .due-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
 .due-row:first-of-type { border-top: 0; }
 .repeat-tag { color: var(--muted); }
+.choices.three { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 720px) { .choices.three { grid-template-columns: 1fr; } }
+.card.workplace .row { flex-wrap: wrap; margin-top: 10px; }
