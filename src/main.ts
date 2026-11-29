@@ -26,10 +26,9 @@ import type { Entry } from './ledger';
 import { moneyView } from './money';
 import { renderInvoicePdf } from './pdf';
 import * as store from './store';
+import { DISCLAIMER, openWizard } from './wizard';
 import { blobToDataUrl, checkbox, field, h, input, readFileAsDataUrl, select, textarea, toast } from './ui';
 
-const DISCLAIMER =
-  'autinvoicer helps you create invoices. It is not tax or legal advice. Rules change and every situation is different: check every invoice yourself, or with a Steuerberater, before you send it. Provided as is, without warranty.';
 
 const TAX_MODES: [TaxMode, string][] = [
   ['small_business', 'Kleinunternehmer (no VAT)'],
@@ -155,7 +154,7 @@ function invoicesView(): HTMLElement {
     statusFilter === 'all' ? true : statusFilter === 'paid' ? i.status === 'paid' : statusFilter === 'overdue' ? isOverdue(i) : i.status === 'issued',
   );
   const overdue = yearList.filter(isOverdue);
-  const problems = sequenceProblems(yearList.filter((i) => i.status !== 'draft'), yearFilter);
+  const problems = sequenceProblems(yearList.filter((i) => i.status !== 'draft'), yearFilter, profile.startAfter?.year === yearFilter ? profile.startAfter.seq + 1 : 1);
   const sumBy = (pred: (i: Invoice) => boolean) =>
     yearList.filter((i) => pred(i)).reduce((s, i) => s + (totalEur(i) ?? 0), 0);
 
@@ -193,7 +192,7 @@ function invoicesView(): HTMLElement {
       h('div', {}, h('small', {}, `Invoiced ${yearFilter} (in EUR, excl. drafts)`), h('b', {}, formatAmount(sumBy((i) => i.status !== 'draft'), 'EUR'))),
       h('div', {}, h('small', {}, 'Paid'), h('b', {}, formatAmount(sumBy((i) => i.status === 'paid'), 'EUR'))),
       h('div', { class: overdue.length ? 'stat-warn' : '' }, h('small', {}, overdue.length ? `Open · ${overdue.length} overdue` : 'Open'), h('b', {}, formatAmount(sumBy((i) => i.status === 'issued'), 'EUR'))),
-      h('div', {}, h('small', {}, 'Next number'), h('b', {}, formatNumber(profile.numberFormat, yearFilter, nextSeq(invoices, yearFilter)))),
+      h('div', {}, h('small', {}, 'Next number'), h('b', {}, formatNumber(profile.numberFormat, yearFilter, nextNumber(yearFilter)))),
     ),
     problems.length ? h('div', { class: 'callout warn' }, problems.join(' ')) : null,
     h(
@@ -247,7 +246,7 @@ function invoicesView(): HTMLElement {
 function blankInvoice(client?: Client): Invoice {
   const issueDate = todayIso();
   const year = Number(issueDate.slice(0, 4));
-  const seq = nextSeq(invoices, year);
+  const seq = nextNumber(year);
   const taxMode = client?.taxMode ?? profile.defaultTaxMode;
   const currency = client?.currency ?? 'EUR';
   return {
@@ -276,6 +275,12 @@ function snapshot(c: Client): Omit<Client, 'id'> {
 }
 
 let drafts = new Map<string, Invoice>();
+
+/** Next sequence number, respecting invoices written before using the app. */
+function nextNumber(year: number, excludeId?: string): number {
+  const after = profile.startAfter?.year === year ? profile.startAfter.seq + 1 : 1;
+  return Math.max(nextSeq(invoices, year, excludeId), after);
+}
 
 function newInvoice() {
   const inv = blankInvoice();
@@ -347,7 +352,7 @@ function invoiceEditor(id: string): HTMLElement {
 
   const renumber = () => {
     inv.year = Number(inv.issueDate.slice(0, 4));
-    inv.seq = nextSeq(invoices, inv.year, inv.id);
+    inv.seq = nextNumber(inv.year, inv.id);
     inv.number = formatNumber(profile.numberFormat, inv.year, inv.seq);
     numberInput.value = inv.number;
   };
@@ -822,7 +827,7 @@ function settingsView(): HTMLElement {
   return h(
     'section',
     { class: 'settings' },
-    h('h1', {}, 'Settings'),
+    h('div', { class: 'row' }, h('h1', {}, 'Settings'), h('span', { class: 'grow' }), h('button', { onClick: () => openWizard({ profile, rerun: true, onDone: async () => { await reload(); render(); } }) }, 'Run setup again')),
     h(
       'div',
       { class: 'card form' },
@@ -955,7 +960,10 @@ async function boot() {
     }
   }
   const accepted = await store.kvGet<boolean>('disclaimerAccepted');
-  if (!accepted) {
+  const fresh = !profile.name.trim() && invoices.length === 0 && clients.length === 0;
+  if (fresh) {
+    openWizard({ profile, onDone: async () => { await reload(); render(); } });
+  } else if (!accepted) {
     const dlg = h(
       'div',
       { class: 'modal' },

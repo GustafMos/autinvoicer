@@ -49,6 +49,8 @@ export interface Profile {
   fontRegular?: string; // data URL of a custom TTF/OTF
   fontItalic?: string;
   fontName?: string;
+  /** Numbering continues after this when switching to the app mid-year (e.g. last paper invoice 2026-014). */
+  startAfter?: { year: number; seq: number };
 }
 
 export interface Client {
@@ -182,12 +184,12 @@ export function nextSeq(invoices: Pick<Invoice, 'year' | 'seq' | 'id'>[], year: 
 }
 
 /** Returns human-readable problems with the sequence for a year (gaps, duplicates). */
-export function sequenceProblems(invoices: Pick<Invoice, 'year' | 'seq' | 'number'>[], year: number): string[] {
+export function sequenceProblems(invoices: Pick<Invoice, 'year' | 'seq' | 'number'>[], year: number, startAt = 1): string[] {
   const seqs = invoices.filter((i) => i.year === year).map((i) => i.seq).sort((a, b) => a - b);
   const problems: string[] = [];
   for (let i = 0; i < seqs.length; i++) {
     if (i > 0 && seqs[i] === seqs[i - 1]) problems.push(`Number ${seqs[i]} is used twice in ${year}.`);
-    const expected = i === 0 ? 1 : seqs[i - 1] + 1;
+    const expected = i === 0 ? startAt : seqs[i - 1] + 1;
     if (seqs[i] > expected && !(i > 0 && seqs[i] === seqs[i - 1])) {
       problems.push(`Gap in ${year}: ${expected}${seqs[i] - 1 > expected ? `–${seqs[i] - 1}` : ''} missing.`);
     }
