@@ -86,7 +86,7 @@ function render() {
   else if (view.name === 'clients') main.append(clientsView(view.id));
   else if (view.name === 'expenses' || view.name === 'overview') main.append(moneyView({ profile, invoices, entries, refresh: async () => { await reload(); render(); } }, view.name));
   else main.append(settingsView());
-  app.append(h('footer', { class: 'disclaimer' }, DISCLAIMER, ' ', h('a', { href: 'https://github.com/GustafMos/autinvoicer', target: '_blank', rel: 'noopener' }, 'Source code'), ' · ', '♥ Support autinvoicer: ', h('a', { href: 'https://github.com/sponsors/GustafMos', target: '_blank', rel: 'noopener' }, 'GitHub Sponsors'), ' / ', h('a', { href: 'https://ko-fi.com/ripscorpy', target: '_blank', rel: 'noopener' }, 'Ko-fi')));
+  app.append(h('footer', { class: 'disclaimer' }, DISCLAIMER, ' ', h('a', { href: 'https://github.com/GustafMos/autinvoicer', target: '_blank', rel: 'noopener' }, 'Source code'), ' · ', '🐈 Support my cats: ', h('a', { href: 'https://github.com/sponsors/GustafMos', target: '_blank', rel: 'noopener' }, 'GitHub Sponsors'), ' / ', h('a', { href: 'https://ko-fi.com/ripscorpy', target: '_blank', rel: 'noopener' }, 'Ko-fi')));
 }
 
 // ---------------- Invoices list ----------------
@@ -888,6 +888,18 @@ function settingsView(): HTMLElement {
       'div',
       { class: 'row sticky-save' },
       h('button', { class: 'primary', onClick: async () => { await store.saveProfile(p); await reload(); await persistBackup(); toast('Settings saved'); render(); } }, 'Save settings'),
+    ),
+    h(
+      'div',
+      { class: 'card form' },
+      h('h2', {}, 'Support my cats 🐈🐈'),
+      h('p', {}, 'autinvoicer is free. If you want to support me and my projects, help me fund tasty anti-allergenic food for my two cats, ', h('b', {}, 'Carla-Mittersteig von Starhemberg'), ' and ', h('b', {}, 'Rosa-Luxemburg von Starhemberg'), '. <3 Thank you!'),
+      h(
+        'div',
+        { class: 'row' },
+        h('a', { class: 'button primary', href: 'https://ko-fi.com/ripscorpy', target: '_blank', rel: 'noopener' }, 'Ko-fi'),
+        h('a', { class: 'button', href: 'https://github.com/sponsors/GustafMos', target: '_blank', rel: 'noopener' }, 'GitHub Sponsors'),
+      ),
     ),
     h(
       'div',
