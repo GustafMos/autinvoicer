@@ -72,3 +72,12 @@ describe('foreign currency totals', () => {
     expect(formatTotalWithEur({ ...inv, currency: 'EUR' })).toBe('150.000 €');
   });
 });
+
+import { sepaSafe } from '../src/epc';
+describe('EPC QR text', () => {
+  it('turns accented names into bank-safe ASCII', () => {
+    expect(sepaSafe('Kovács Ádám Zoltán')).toBe('Kovacs Adam Zoltan');
+    expect(sepaSafe('Őrült Ű Müller & Söhne – Straße #1')).toBe('Oruelt U Mueller + Soehne - Strasse 1');
+    expect(epcPayload({ name: 'Kovács Ádám', iban: 'AT611904300234573201', amount: 10, text: 'Rechnung 2026-022' }).split('\n')[5]).toBe('Kovacs Adam');
+  });
+});
