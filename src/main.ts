@@ -838,6 +838,7 @@ function settingsView(): HTMLElement {
         'div',
         { class: 'grid3' },
         field('IBAN', h('div', {}, input(p.iban, (v) => ((p.iban = v), checkIban())), ibanHint)),
+        field('Account holder name for the QR code (optional)', input(p.accountHolder ?? '', (v) => (p.accountHolder = v), { placeholder: p.name }), 'The name your bank has on the account, in the payment QR code. Use the order your bank uses, e.g. given names first. Accents are removed automatically. Empty: your name from above.'),
         field('BIC (optional)', input(p.bic, (v) => (p.bic = v.trim()))),
         field('UID (ATU…)', input(p.uid, (v) => (p.uid = v.trim()))),
       ),

@@ -218,7 +218,7 @@ export async function renderInvoicePdf(inv: Invoice, profile: Profile): Promise<
     const qrTop = dueTop + 32;
     text(c, safe(italic, lab.payWithQr), labelX, qrTop, 9, { font: italic, color: accent });
     const payload = epcPayload({
-      name: profile.name,
+      name: profile.accountHolder?.trim() || profile.name,
       iban: profile.iban,
       bic: profile.bic,
       amount: t.total,

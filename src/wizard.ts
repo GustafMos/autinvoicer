@@ -163,6 +163,7 @@ export function openWizard({ profile, onDone, rerun }: WizardOpts) {
       box.append(
         h('h2', {}, 'Getting paid & tax'),
         field('IBAN', h('div', {}, input(p.iban, (v) => ((p.iban = v), check()), { placeholder: 'AT00 0000 0000 0000 0000' }), ibanHint)),
+        field('Account holder name for the QR code (optional)', input(p.accountHolder ?? '', (v) => (p.accountHolder = v), { placeholder: p.name }), 'The name your bank has on the account, in the payment QR code. Use the order your bank uses, e.g. given names first. Accents are removed automatically. Empty: your name from above.'),
         h('div', { class: 'grid2' }, field('BIC (optional)', input(p.bic, (v) => (p.bic = v.trim()))), field('UID number (optional)', input(p.uid, (v) => (p.uid = v.trim()), { placeholder: 'ATU12345678' }), 'Needed for EU clients (reverse charge)')),
         field(
           'How do you charge VAT?',

@@ -38,6 +38,8 @@ export interface Profile {
   name: string;
   addressLines: string[]; // street, "1010 Wien, AT"
   iban: string;
+  /** Name for the payment QR code, as on the bank account (e.g. given names first). Empty: the business name. */
+  accountHolder?: string;
   bic: string;
   uid: string;
   showUidInFooter: boolean;
